@@ -9,8 +9,8 @@ import { Button, Field, FormActions, Input, Select, Textarea } from "@/component
 import { Modal } from "@/components/shared/modal";
 import { Card, Cards, Chip, Chips, Messages, Muted, TabHead } from "@/components/shared/steps";
 import { EMPTY_FORM_STATE, type FormState } from "@/lib/auth/form-state";
-import { formatDateBoth, formatNumber, formatTime, toDateInput, toTimeInput } from "@/lib/format";
-import { counted, durationText, EXECUTORS, HOURS } from "@/lib/bookings/words";
+import { formatDateBoth, formatNumber, toDateInput, toTimeInput } from "@/lib/format";
+import { counted, EXECUTORS, HOURS, isWholeDay, slotWhen } from "@/lib/bookings/words";
 import { archiveBookingSlot, archiveBookingType, saveBookingSlot, saveBookingType } from "./actions";
 
 export type TypeRow = {
@@ -26,6 +26,10 @@ export type TypeRow = {
   rangeEnabled: boolean;
   rangeMax: number | null;
   executors: number;
+  /** adr/0066: بالترتيب أو بالأسبقية، ورصد التسميع ومهلة تعديله. */
+  reception: "queued" | "first_come";
+  recitalEnabled: boolean;
+  recitalEditHours: number;
 };
 
 export type SlotRow = {
@@ -113,6 +117,18 @@ function TypeFields({
       <Field id={id("exec")} label="عدد المنفّذين" hint="من يستقبلون الحاجزين (المسمّعون)" required error={err["executors"]}>
         <Input id={id("exec")} name="executors" numeric latin defaultValue={type?.executors ?? 1} required />
       </Field>
+      <Field id={id("reception")} label="طريقة الاستقبال" hint="بالترتيب: رقم دور وتوزيع على المنفّذين · بالأسبقية: بلا أرقام">
+        <Select id={id("reception")} name="reception" defaultValue={type?.reception ?? "queued"}>
+          <option value="queued">بالترتيب</option>
+          <option value="first_come">بالأسبقية</option>
+        </Select>
+      </Field>
+      <Field id={id("recital")} label="رصد التسميع" hint="يرصد المسمّعون واجبات الطالب في الموعد">
+        <input id={id("recital")} name="recitalEnabled" type="checkbox" defaultChecked={type?.recitalEnabled ?? false} />
+      </Field>
+      <Field id={id("edit")} label="مهلة تعديل الرصد" hint="ساعات بعد انتهاء الموعد، ثم للإدارة بسبب" required error={err["recitalEditHours"]}>
+        <Input id={id("edit")} name="recitalEditHours" numeric latin defaultValue={type?.recitalEditHours ?? 24} required />
+      </Field>
       <Field id={id("tracks")} label="من يحق له الحجز" hint="لا تختر شيئاً = كل المسجّلين في البرنامج" span="full">
         <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)" }}>
           {tracks.map((t) => (
@@ -136,17 +152,26 @@ function TypeFields({
 function SlotFields({ slot, state }: { slot: SlotRow | null; state: FormState }) {
   const id = (n: string) => `slot-${slot?.id ?? "new"}-${n}`;
   const err = state.fieldErrors ?? {};
+  const wasWholeDay = slot ? isWholeDay(slot.startsAt, slot.duration) : false;
+  const [wholeDay, setWholeDay] = useState(wasWholeDay);
   return (
     <>
       <Field id={id("day")} label="التاريخ" required error={err["day"]}>
         <DateField id={id("day")} name="day" kind="event" defaultValue={slot ? toDateInput(slot.startsAt) : ""} invalid={!!err["day"]} />
       </Field>
-      <Field id={id("time")} label="وقت البدء" hint="بتوقيت الرياض" required error={err["time"]}>
-        <Input id={id("time")} name="time" type="time" latin defaultValue={slot ? toTimeInput(slot.startsAt) : ""} required />
+      <Field id={id("whole")} label="بلا وقت" hint="الموعد اليوم كله، والأسبقية لمن حضر">
+        <input id={id("whole")} name="wholeDay" type="checkbox" checked={wholeDay} onChange={(e) => setWholeDay(e.target.checked)} />
       </Field>
-      <Field id={id("dur")} label="المدة بالدقائق" required error={err["duration"]}>
-        <Input id={id("dur")} name="duration" numeric latin defaultValue={slot?.duration ?? 120} required />
-      </Field>
+      {wholeDay ? null : (
+        <>
+          <Field id={id("time")} label="وقت البدء" hint="بتوقيت الرياض" required error={err["time"]}>
+            <Input id={id("time")} name="time" type="time" latin defaultValue={slot && !wasWholeDay ? toTimeInput(slot.startsAt) : ""} required />
+          </Field>
+          <Field id={id("dur")} label="المدة بالدقائق" required error={err["duration"]}>
+            <Input id={id("dur")} name="duration" numeric latin defaultValue={slot && !wasWholeDay ? slot.duration : 120} required />
+          </Field>
+        </>
+      )}
       <Field id={id("cap")} label="السعة" hint="أقصى عدد للحاجزين" required error={err["capacity"]}>
         <Input id={id("cap")} name="capacity" numeric latin defaultValue={slot?.capacity ?? ""} required />
       </Field>
@@ -205,6 +230,10 @@ export function BookingsView({
                 <Chip>{t.quota === null ? "رصيد بلا حد" : `الرصيد ${formatNumber(t.quota)}`}</Chip>
                 <Chip>الإغلاق قبل الموعد بـ{counted(t.cutoffHours, HOURS)}</Chip>
                 <Chip>{counted(t.executors, EXECUTORS)}</Chip>
+                <Chip>{t.reception === "queued" ? "بالترتيب" : "بالأسبقية"}</Chip>
+                <Chip>
+                  {t.recitalEnabled ? `برصد التسميع · المهلة ${counted(t.recitalEditHours, HOURS)}` : "بلا رصد"}
+                </Chip>
                 <Chip>
                   {t.rangeEnabled
                     ? t.rangeMax === null
@@ -221,9 +250,7 @@ export function BookingsView({
                 {own.length === 0 ? <p style={SUB}>لا مواعيد بعد.</p> : null}
                 {own.map((s) => (
                   <div key={s.id} style={ROW}>
-                    <span>
-                      {formatDateBoth(s.startsAt)} — {formatTime(s.startsAt)} · {durationText(s.duration)}
-                    </span>
+                    <span>{slotWhen(s.startsAt, s.duration)}</span>
                     <span style={SUB}>{s.place}</span>
                     <span style={SUB}>
                       حجز {formatNumber(s.booked)} من {formatNumber(s.capacity)} · {counted(s.executors ?? t.executors, EXECUTORS)}

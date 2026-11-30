@@ -8,6 +8,7 @@ import {
   UserRound,
   Bell,
   ChartColumn,
+  Mic,
   Gavel,
   MessageSquare,
   Users,
@@ -41,6 +42,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   MessageSquare,
   Bell,
   ChartColumn,
+  Mic,
 };
 
 const ICON_SIZE = 20;

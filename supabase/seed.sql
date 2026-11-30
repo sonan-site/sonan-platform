@@ -24,7 +24,8 @@ cross join (values
   ('exams.manage'), ('exams.judge'), ('exams.publish'),
   ('voices.manage'),
   ('users.password'),
-  ('stats.read')
+  ('stats.read'),
+  ('bookings.recite')
 ) as codes(code)
 where r.is_system = true and r.deleted_at is null
 on conflict do nothing;

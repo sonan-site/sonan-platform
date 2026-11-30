@@ -7,6 +7,7 @@ import { createClient } from "@/lib/db/server";
 import { userMessage } from "@/lib/db/messages";
 import { riyadhMoment, toDateInput } from "@/lib/format";
 import { authorizeRequest } from "@/lib/permissions/server";
+import { WHOLE_DAY_MINUTES } from "@/lib/bookings/words";
 
 /**
  * حجز المواعيد — إعداد الإدارة (adr/0065). الكتابة كلها بدوال القاعدة، وهي تحرس الصلاحية
@@ -45,6 +46,9 @@ const typeSchema = z
     rangeEnabled: z.boolean(),
     rangeMax: optionalInt(10000, "الحد عدد موجب، أو اتركه فارغاً بلا حد"),
     executors: z.coerce.number().int("عدد صحيح").min(1, "من 1 إلى 20").max(20, "من 1 إلى 20"),
+    reception: z.enum(["queued", "first_come"]),
+    recitalEnabled: z.boolean(),
+    recitalEditHours: z.coerce.number().int("عدد ساعات صحيح").min(0, "صفر فأكثر").max(720, "لا يزيد عن 720 ساعة"),
   });
 
 /** تعريف نوع حجز أو تعديله — نموذجٌ واحد، و`typeId` يفرّق بينهما. */
@@ -62,6 +66,9 @@ export async function saveBookingType(_prev: FormState, form: FormData): Promise
     rangeEnabled: form.get("rangeEnabled") === "on",
     rangeMax: text(form, "rangeMax"),
     executors: form.get("executors"),
+    reception: form.get("reception"),
+    recitalEnabled: form.get("recitalEnabled") === "on",
+    recitalEditHours: form.get("recitalEditHours") ?? 24,
   });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
   const v = parsed.data;
@@ -82,6 +89,9 @@ export async function saveBookingType(_prev: FormState, form: FormData): Promise
     p_range_enabled: v.rangeEnabled,
     p_range_max_units: v.rangeMax ?? (null as unknown as number),
     p_executors: v.executors,
+    p_reception: v.reception,
+    p_recital_enabled: v.recitalEnabled,
+    p_recital_edit_hours: v.recitalEditHours,
   });
   if (error) return { error: userMessage(error, "تعذّر حفظ نوع الحجز.") };
   refresh(v.programId);
@@ -106,6 +116,8 @@ const slotSchema = z.object({
         return false;
       }
     }, "اختر اليوم من التقويم"),
+  // الموعد بلا وقت يومٌ كامل (adr/0066): منتصف ليل الرياض ومدته ١٤٤٠ — فلا يُطلب وقتٌ ولا مدة.
+  wholeDay: z.boolean(),
   time: z.string().regex(TIME, "اختر وقت البدء"),
   duration: z.coerce.number().int("بالدقائق").min(5, "من 5 دقائق إلى 24 ساعة").max(1440, "من 5 دقائق إلى 24 ساعة"),
   place: z.string().trim().min(2, "المكان أو الرابط مطلوب").max(300, "لا يزيد عن 300 حرف"),
@@ -120,8 +132,9 @@ export async function saveBookingSlot(_prev: FormState, form: FormData): Promise
     typeId: form.get("typeId"),
     slotId: text(form, "slotId"),
     day: String(form.get("day") ?? ""),
-    time: String(form.get("time") ?? ""),
-    duration: form.get("duration"),
+    wholeDay: form.get("wholeDay") === "on",
+    time: form.get("wholeDay") === "on" ? "00:00" : String(form.get("time") ?? ""),
+    duration: form.get("wholeDay") === "on" ? WHOLE_DAY_MINUTES : form.get("duration"),
     place: form.get("place"),
     capacity: form.get("capacity"),
     executors: text(form, "executors"),
@@ -181,4 +194,75 @@ export async function adminCancelBooking(bookingId: string, programId: string, r
   if (error) return { error: userMessage(error, "تعذّر إلغاء الحجز.") };
   refresh(programId);
   return { notice: "أُلغي الحجز، وأُعيد ترقيم الدور." };
+}
+
+/** تعيين مسمّعٍ برقم منفّذ في موعد، أو إخلاؤه بفارغ (adr/0066). */
+export async function setSlotReciter(
+  programId: string,
+  slotId: string,
+  executorNo: number,
+  userId: string | null,
+): Promise<FormState> {
+  const ok =
+    pair.safeParse({ id: slotId, programId }).success &&
+    Number.isInteger(executorNo) &&
+    executorNo >= 1 &&
+    executorNo <= 20 &&
+    (userId === null || z.uuid().safeParse(userId).success);
+  if (!ok) return BAD;
+  const denied = await guard(programId);
+  if (denied) return denied;
+  const db = await createClient();
+  const { error } = await db.rpc("fn_set_slot_reciter", {
+    p_slot_id: slotId,
+    p_executor_no: executorNo,
+    // إخلاء الرقم: الدالة تقبل الفارغ، والأنواع المولَّدة لا تعرف ذلك.
+    p_user_id: userId as string,
+  });
+  if (error) return { error: userMessage(error, "تعذّر تعيين المسمّع.") };
+  refresh(programId);
+  return { notice: userId ? "عُيّن المسمّع." : "أُخلي رقم المنفّذ." };
+}
+
+/** رصد الإدارة لمدى واجبات — من يوم الموعد فما بعده، بسببٍ في سجل التدقيق (adr/0066). */
+export async function adminRecordRecital(
+  programId: string,
+  slotId: string,
+  bookingId: string,
+  fromDay: number,
+  toDay: number,
+  reason: string,
+): Promise<FormState> {
+  const ok =
+    pair.safeParse({ id: bookingId, programId }).success &&
+    z.uuid().safeParse(slotId).success &&
+    Number.isInteger(fromDay) &&
+    Number.isInteger(toDay) &&
+    fromDay >= 1 &&
+    toDay >= fromDay;
+  if (!ok) return BAD;
+  const denied = await guard(programId);
+  if (denied) return denied;
+  const db = await createClient();
+  const { error } = await db.rpc("fn_admin_record_recital", {
+    p_booking_id: bookingId,
+    p_from_day: fromDay,
+    p_to_day: toDay,
+    p_reason: reason,
+  });
+  if (error) return { error: userMessage(error, "تعذّر حفظ الرصد.") };
+  refresh(programId);
+  return { notice: "حُفظ الرصد، وسُجّل السبب." };
+}
+
+/** حذف الإدارة لرصدٍ — بسببٍ في سجل التدقيق (adr/0066). */
+export async function adminUndoRecital(programId: string, recitalId: string, reason: string): Promise<FormState> {
+  if (!pair.safeParse({ id: recitalId, programId }).success) return BAD;
+  const denied = await guard(programId);
+  if (denied) return denied;
+  const db = await createClient();
+  const { error } = await db.rpc("fn_admin_undo_recital", { p_recital_id: recitalId, p_reason: reason });
+  if (error) return { error: userMessage(error, "تعذّر حذف الرصد.") };
+  refresh(programId);
+  return { notice: "حُذف الرصد، وسُجّل السبب." };
 }

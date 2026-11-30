@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!roster) return new Response("غير موجود", { status: 404 });
 
   const name = `كشف-${roster.type.name}-${toDateInput(roster.slot.startsAt)}.csv`;
-  return new Response(rosterCsv(roster.lines, roster.type.rangeEnabled), {
+  return new Response(rosterCsv(roster), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="roster.csv"; filename*=UTF-8''${encodeURIComponent(name)}`,

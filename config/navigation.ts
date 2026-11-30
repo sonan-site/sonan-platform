@@ -21,7 +21,8 @@ export type IconName =
   | "Gavel"
   | "MessageSquare"
   | "Bell"
-  | "ChartColumn";
+  | "ChartColumn"
+  | "Mic";
 
 export type NavItem = {
   /** مفتاح ثابت — لا يتغيّر بتغيّر العنوان، فيصلح للاختبار وحفظ الحالة. */
@@ -114,6 +115,16 @@ export const NAVIGATION: readonly NavItem[] = [
     icon: "Gavel",
     // للجان الاختبار (adr/0048): الجلسات المسندة وحدها، من الجوال في القاعة.
     permission: "exams.judge",
+    primary: false,
+    mode: "staff",
+  },
+  {
+    key: "recite",
+    title: "التسميع",
+    href: "/recite",
+    icon: "Mic",
+    // للمسمّعين (adr/0066): المواعيد المعيَّنون فيها وحدها، من الجوال في القاعة.
+    permission: "bookings.recite",
     primary: false,
     mode: "staff",
   },

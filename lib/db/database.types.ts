@@ -432,6 +432,137 @@ export type Database = {
         }
         Relationships: []
       }
+      booking_recitals: {
+        Row: {
+          booking_id: string
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          from_day: number
+          id: string
+          participant_id: string
+          plan_id: string
+          plan_signature: string
+          program_id: string
+          recorded_at: string
+          recorded_by: string | null
+          to_day: number
+          units: number
+          updated_at: string
+        }
+        Insert: {
+          booking_id: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          from_day: number
+          id?: string
+          participant_id: string
+          plan_id: string
+          plan_signature: string
+          program_id: string
+          recorded_at?: string
+          recorded_by?: string | null
+          to_day: number
+          units: number
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          from_day?: number
+          id?: string
+          participant_id?: string
+          plan_id?: string
+          plan_signature?: string
+          program_id?: string
+          recorded_at?: string
+          recorded_by?: string | null
+          to_day?: number
+          units?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_recitals_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_recitals_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_recitals_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_recitals_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_slot_executors: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          executor_no: number
+          id: string
+          program_id: string
+          slot_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          executor_no: number
+          id?: string
+          program_id: string
+          slot_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          executor_no?: number
+          id?: string
+          program_id?: string
+          slot_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_slot_executors_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_slot_executors_slot_id_fkey"
+            columns: ["slot_id"]
+            isOneToOne: false
+            referencedRelation: "booking_slots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       booking_slots: {
         Row: {
           capacity: number
@@ -496,6 +627,9 @@ export type Database = {
           quota: number | null
           range_enabled: boolean
           range_max_units: number | null
+          reception: Database["public"]["Enums"]["booking_reception"]
+          recital_edit_hours: number
+          recital_enabled: boolean
           sort_order: number
           track_ids: string[] | null
           updated_at: string
@@ -514,6 +648,9 @@ export type Database = {
           quota?: number | null
           range_enabled?: boolean
           range_max_units?: number | null
+          reception?: Database["public"]["Enums"]["booking_reception"]
+          recital_edit_hours?: number
+          recital_enabled?: boolean
           sort_order?: number
           track_ids?: string[] | null
           updated_at?: string
@@ -532,6 +669,9 @@ export type Database = {
           quota?: number | null
           range_enabled?: boolean
           range_max_units?: number | null
+          reception?: Database["public"]["Enums"]["booking_reception"]
+          recital_edit_hours?: number
+          recital_enabled?: boolean
           sort_order?: number
           track_ids?: string[] | null
           updated_at?: string
@@ -3687,6 +3827,23 @@ export type Database = {
         Args: { p_booking_id: string; p_reason: string }
         Returns: undefined
       }
+      fn_admin_recital_guard: {
+        Args: { p_booking_id: string; p_reason: string }
+        Returns: string
+      }
+      fn_admin_record_recital: {
+        Args: {
+          p_booking_id: string
+          p_from_day: number
+          p_reason: string
+          p_to_day: number
+        }
+        Returns: string
+      }
+      fn_admin_undo_recital: {
+        Args: { p_reason: string; p_recital_id: string }
+        Returns: undefined
+      }
       fn_admin_update_profile: {
         Args: {
           p_confirmed?: string
@@ -3871,6 +4028,18 @@ export type Database = {
         }
         Returns: string
       }
+      fn_booking_duties: {
+        Args: { p_booking_id: string }
+        Returns: {
+          day_number: number
+          ord_from: number
+          ord_to: number
+          recital_id: string
+          this_booking: boolean
+          track_id: string
+          units: number
+        }[]
+      }
       fn_booking_lock: {
         Args: { p_participant_id: string; p_slot_id: string; p_type_id: string }
         Returns: undefined
@@ -3885,11 +4054,27 @@ export type Database = {
         }
         Returns: string
       }
+      fn_booking_reciter_candidates: {
+        Args: { p_program_id: string }
+        Returns: {
+          full_name: string
+          user_id: string
+        }[]
+      }
       fn_booking_slot_counts: {
         Args: { p_program_id: string }
         Returns: {
           booked: number
           slot_id: string
+        }[]
+      }
+      fn_booking_slot_reciters: {
+        Args: { p_program_id: string }
+        Returns: {
+          executor_no: number
+          full_name: string
+          slot_id: string
+          user_id: string
         }[]
       }
       fn_bootstrap_admin: {
@@ -3904,6 +4089,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      fn_can_read_recitals: { Args: { p_slot_id: string }; Returns: boolean }
       fn_cancel_booking: { Args: { p_booking_id: string }; Returns: undefined }
       fn_carry_units: {
         Args: { p_participant_id: string; p_to_track_id: string }
@@ -4429,6 +4615,10 @@ export type Database = {
           place: string
           queue: number
           range_enabled: boolean
+          reception: Database["public"]["Enums"]["booking_reception"]
+          recital_closes_at: string
+          recital_enabled: boolean
+          recitals: Json
           slot_id: string
           starts_at: string
           to_sequence: number
@@ -4607,6 +4797,17 @@ export type Database = {
       fn_override_exam_settings: {
         Args: { p_changes: Json; p_exam_id: string; p_reason: string }
         Returns: undefined
+      }
+      fn_participant_duties: {
+        Args: { p_participant_id: string }
+        Returns: {
+          day_number: number
+          ord_from: number
+          ord_to: number
+          plan_id: string
+          track_id: string
+          units: number
+        }[]
       }
       fn_participant_engine: {
         Args: { p_participant_id: string }
@@ -4851,6 +5052,60 @@ export type Database = {
         Returns: boolean
       }
       fn_rate_limit_clear: { Args: { p_bucket: string }; Returns: undefined }
+      fn_recital_insert: {
+        Args: { p_booking_id: string; p_from_day: number; p_to_day: number }
+        Returns: string
+      }
+      fn_recital_material: { Args: { p_slot_id: string }; Returns: Json }
+      fn_recital_signature: {
+        Args: {
+          p_from_day: number
+          p_participant_id: string
+          p_plan_id: string
+          p_to_day: number
+        }
+        Returns: string
+      }
+      fn_recital_window: {
+        Args: { p_slot_id: string }
+        Returns: Record<string, unknown>
+      }
+      fn_reciter_roster: {
+        Args: { p_slot_id: string }
+        Returns: {
+          booked_track_id: string
+          booking_id: string
+          executor: number
+          from_sequence: number
+          full_name: string
+          mine: boolean
+          queue: number
+          registration_no: number
+          to_sequence: number
+          track_name: string
+          unit_count: number
+        }[]
+      }
+      fn_reciter_slots: {
+        Args: never
+        Returns: {
+          booked: number
+          closes_at: string
+          duration_minutes: number
+          executor_no: number
+          opens_at: string
+          place: string
+          reception: Database["public"]["Enums"]["booking_reception"]
+          recited: number
+          slot_id: string
+          starts_at: string
+          type_name: string
+        }[]
+      }
+      fn_record_recital: {
+        Args: { p_booking_id: string; p_from_day: number; p_to_day: number }
+        Returns: string
+      }
       fn_record_tiebreak: {
         Args: {
           p_exam_id: string
@@ -4959,6 +5214,9 @@ export type Database = {
           p_quota: number
           p_range_enabled: boolean
           p_range_max_units: number
+          p_reception?: Database["public"]["Enums"]["booking_reception"]
+          p_recital_edit_hours?: number
+          p_recital_enabled?: boolean
           p_track_ids: string[]
           p_visible: boolean
         }
@@ -5028,6 +5286,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      fn_set_slot_reciter: {
+        Args: { p_executor_no: number; p_slot_id: string; p_user_id: string }
+        Returns: undefined
+      }
       fn_set_unit_labels: {
         Args: { p_labels: string[]; p_program_id: string; p_start: number }
         Returns: number
@@ -5057,6 +5319,21 @@ export type Database = {
           queue: number
         }[]
       }
+      fn_slot_recitals: {
+        Args: { p_slot_id: string }
+        Returns: {
+          booking_id: string
+          from_day: number
+          plan_changed: boolean
+          recital_id: string
+          recorded_at: string
+          recorded_by: string
+          recorder_name: string
+          to_day: number
+          units: number
+        }[]
+      }
+      fn_slot_reciter_no: { Args: { p_slot_id: string }; Returns: number }
       fn_slot_roster: {
         Args: { p_slot_id: string }
         Returns: {
@@ -5219,6 +5496,7 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_undo_recital: { Args: { p_recital_id: string }; Returns: undefined }
       fn_unpublish_results: {
         Args: { p_exam_id: string; p_reason: string; p_track_id: string }
         Returns: undefined
@@ -5315,6 +5593,7 @@ export type Database = {
         | "terms"
         | "cta"
       booking_mode: "in_person" | "remote"
+      booking_reception: "queued" | "first_come"
       change_direction: "up" | "down"
       commitment_status: "completed" | "exempt" | "stumbled"
       exam_stage: "interim" | "final"
@@ -5481,6 +5760,7 @@ export const Constants = {
         "cta",
       ],
       booking_mode: ["in_person", "remote"],
+      booking_reception: ["queued", "first_come"],
       change_direction: ["up", "down"],
       commitment_status: ["completed", "exempt", "stumbled"],
       exam_stage: ["interim", "final"],

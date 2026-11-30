@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarCheck,
   ChartColumn,
+  Mic,
   ChartNoAxesColumn,
   CalendarDays,
   Gavel,
@@ -65,6 +66,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   MessageSquare,
   Bell,
   ChartColumn,
+  Mic,
 };
 
 const ICON_SIZE = 20;

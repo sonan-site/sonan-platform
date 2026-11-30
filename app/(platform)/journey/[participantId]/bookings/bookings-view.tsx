@@ -7,9 +7,9 @@ import { Button, Field, FormActions, Select } from "@/components/shared/form";
 import { Modal } from "@/components/shared/modal";
 import { Card, Cards, Chip, Chips, Messages, Muted, TabHead } from "@/components/shared/steps";
 import { rangeUnits } from "@/lib/bookings/range";
-import { counted, durationText, HOURS, SEATS } from "@/lib/bookings/words";
+import { counted, HOURS, isWholeDay, SEATS, slotWhen } from "@/lib/bookings/words";
 import { countPhrase, type Material } from "@/lib/programs/material";
-import { formatDateBoth, formatDateTime, formatNumber, formatTime } from "@/lib/format";
+import { formatDateBoth, formatDateTime, formatNumber } from "@/lib/format";
 import type { TrackShare } from "@/lib/plans/engine";
 import { bookSlot, cancelMyBooking, changeMyBooking } from "./actions";
 
@@ -57,6 +57,10 @@ export type MyBooking = {
   changeable: boolean;
   closesAt: string;
   past: boolean;
+  /** adr/0066: الدور للنوع بالترتيب وحده، ورصد التسميع لنوعٍ برصد — وإلا فارغ. */
+  queued: boolean;
+  result: string | null;
+  absent: boolean;
 };
 
 type Unit = { sequence: number; label: string };
@@ -70,6 +74,7 @@ const ROW = {
   borderBlockStart: "1px solid var(--color-border)",
   fontSize: "var(--text-sm)",
 } as const;
+const ABSENT = { color: "var(--color-danger)" } as const;
 const SUB = { color: "var(--color-text-subtle)", fontSize: "var(--text-xs)" } as const;
 const END = { marginInlineStart: "auto", display: "flex", flexWrap: "wrap", gap: "var(--space-2)" } as const;
 const SECTION = { marginBlockStart: "var(--space-6)" } as const;
@@ -201,10 +206,10 @@ export function MyBookingsView({
             <Card
               key={b.id}
               name={b.typeName}
-              meta={b.queue === null ? undefined : `دورك ${formatNumber(b.queue)}`}
+              meta={b.queue === null || !b.queued ? undefined : `دورك ${formatNumber(b.queue)}`}
             >
               <p>
-                {formatDateBoth(b.startsAt)} — {formatTime(b.startsAt)} · {durationText(b.duration)}
+                {slotWhen(b.startsAt, b.duration)}
               </p>
               <p style={SUB}>
                 {MODE_LABEL[b.mode]} · {b.place}
@@ -272,9 +277,13 @@ export function MyBookingsView({
               return (
                 <div key={s.id} style={ROW}>
                   <span>
-                    {formatDateBoth(s.startsAt)} — {formatTime(s.startsAt)} · {durationText(s.duration)}
+                    {slotWhen(s.startsAt, s.duration)}
                   </span>
                   <span style={SUB}>{s.place}</span>
+                  {/* الموعد بلا وقت يبدأ منتصف الليل، فـ«قبل الموعد بكذا» توهم وقتاً آخر: يُعرض إغلاقه نصاً. */}
+                  {isWholeDay(s.startsAt, s.duration) && s.open ? (
+                    <span style={SUB}>يُغلق حجزه {formatDateTime(s.closesAt)}</span>
+                  ) : null}
                   <span style={SUB}>
                     {full ? "لا مقاعد باقية" : `باقٍ ${counted(s.seatsLeft, SEATS)}`}
                   </span>
@@ -303,6 +312,7 @@ export function MyBookingsView({
                 {b.typeName} · {formatDateBoth(b.startsAt)}
               </span>
               {b.range ? <span style={SUB}>{b.range}</span> : null}
+              {b.result ? <span style={b.absent ? ABSENT : undefined}>التسميع: {b.result}</span> : null}
             </div>
           ))}
         </section>
@@ -316,7 +326,7 @@ export function MyBookingsView({
         {dialog?.kind === "book" ? (
           <>
             <p>
-              {dialog.type.name}: {formatDateBoth(dialog.slot.startsAt)} — {formatTime(dialog.slot.startsAt)} ·{" "}
+              {dialog.type.name}: {slotWhen(dialog.slot.startsAt, dialog.slot.duration)} ·{" "}
               {dialog.slot.place}
             </p>
             {dialog.type.rangeEnabled ? (
@@ -364,13 +374,13 @@ export function MyBookingsView({
             <Field id="change-slot" label="الموعد">
               <Select id="change-slot" value={slotId} onChange={(e) => setSlotId(e.target.value)}>
                 <option value={dialog.booking.slotId}>
-                  {formatDateBoth(dialog.booking.startsAt)} — {formatTime(dialog.booking.startsAt)} (موعدك الحالي)
+                  {slotWhen(dialog.booking.startsAt, dialog.booking.duration)} (موعدك الحالي)
                 </option>
                 {(dialog.type?.slots ?? [])
                   .filter((s) => s.id !== dialog.booking.slotId && s.open && !s.mine && s.seatsLeft > 0)
                   .map((s) => (
                     <option key={s.id} value={s.id}>
-                      {formatDateBoth(s.startsAt)} — {formatTime(s.startsAt)}
+                      {slotWhen(s.startsAt, s.duration)}
                     </option>
                   ))}
               </Select>

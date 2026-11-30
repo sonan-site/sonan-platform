@@ -19,6 +19,7 @@ export const PERMISSION_SECTIONS = {
   exams: "الاختبارات",
   voices: "صوتك",
   stats: "الإحصاءات",
+  bookings: "المواعيد",
 } as const;
 
 export type PermissionSection = keyof typeof PERMISSION_SECTIONS;
@@ -69,6 +70,9 @@ export const PERMISSIONS = {
 
   // أعداد النشاط والدخول (adr/0061): على المنصة كلها، أو طلاب برنامجٍ بعينه.
   "stats.read": { section: "stats", label: "قراءة إحصاءات النشاط" },
+
+  // المسمّع (adr/0066): يرصد التسميع في المواعيد التي تعيّنه فيها الإدارة.
+  "bookings.recite": { section: "bookings", label: "رصد التسميع في المواعيد المعيَّن فيها" },
 } as const satisfies Record<string, Entry>;
 
 export type PermissionCode = keyof typeof PERMISSIONS;

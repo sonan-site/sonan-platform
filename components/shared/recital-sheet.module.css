@@ -1,0 +1,97 @@
+/* ورقة رصد التسميع — للجوال أولاً في القاعة (adr/0066) */
+
+.sheet {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.head {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.strong {
+  font-weight: var(--weight-bold);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.records,
+.pick {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.duties {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.duty {
+  display: grid;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--touch-target);
+  padding: var(--space-3);
+  font-family: inherit;
+  text-align: start;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.duty:disabled {
+  cursor: default;
+}
+
+.duty[data-picked] {
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised);
+  border-inline-start-width: 4px;
+}
+
+.duty[data-done] {
+  opacity: 0.6;
+}
+
+.state {
+  color: var(--color-success);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}

@@ -16,13 +16,25 @@
 
 .grid {
   display: grid;
-  grid-template-columns: 3em 3.5em minmax(10em, 1.4fr) 6em 6em minmax(12em, 2fr) 4em 4.5em;
   border-block-start: 1px solid var(--color-border-strong);
   font-size: var(--text-xs);
 }
 
-.gridPlain {
-  grid-template-columns: 3em 3.5em minmax(12em, 2fr) 7em 8em 6em;
+/* الأعمدة بحسب النوع: الدور والمنفّذ للترتيب وحده، والمقدار إن فُعّل، والخانة الأخيرة للرصد أو الحضور. */
+.gridQueuedRange {
+  grid-template-columns: 3em 3.5em minmax(10em, 1.4fr) 6em 6em minmax(12em, 2fr) 4em minmax(8em, 1.2fr);
+}
+
+.gridQueuedPlain {
+  grid-template-columns: 3em 3.5em minmax(12em, 2fr) 7em 8em minmax(8em, 1.2fr);
+}
+
+.gridOpenRange {
+  grid-template-columns: minmax(10em, 1.4fr) 6em 6em minmax(12em, 2fr) 4em minmax(8em, 1.2fr);
+}
+
+.gridOpenPlain {
+  grid-template-columns: minmax(12em, 2fr) 7em 8em minmax(8em, 1.2fr);
 }
 
 .grid > span {

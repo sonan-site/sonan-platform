@@ -73,7 +73,7 @@ const saveType = (uid: string, over: Partial<Record<string, unknown>> = {}) => {
   };
   return rpcId(
     uid,
-    `select public.fn_save_booking_type($1, $2, $3, 'وصف', $4, 'in_person', $5, 24, $6::uuid[], $7, $8, $9) id`,
+    `select public.fn_save_booking_type($1, $2, $3, 'وصف', $4, 'in_person', $5, 24, $6::uuid[], $7, $8, $9, 'queued', false, 24) id`,
     [programId, t.id, t.name, t.visible, t.quota, t.tracks, t.range, t.max, t.executors],
   );
 };

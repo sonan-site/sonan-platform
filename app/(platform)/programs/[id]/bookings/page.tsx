@@ -19,7 +19,7 @@ export default async function BookingsTab({ params }: { params: Promise<{ id: st
   const [typesResult, slotsResult, countsResult, tracksResult] = await Promise.all([
     db
       .from("booking_types")
-      .select("id, name, description, visible, mode, quota, cutoff_hours, track_ids, range_enabled, range_max_units, executors")
+      .select("id, name, description, visible, mode, quota, cutoff_hours, track_ids, range_enabled, range_max_units, executors, reception, recital_enabled, recital_edit_hours")
       .eq("program_id", id)
       .is("deleted_at", null)
       .order("sort_order")
@@ -50,6 +50,9 @@ export default async function BookingsTab({ params }: { params: Promise<{ id: st
     rangeEnabled: t.range_enabled,
     rangeMax: t.range_max_units,
     executors: t.executors,
+    reception: t.reception,
+    recitalEnabled: t.recital_enabled,
+    recitalEditHours: t.recital_edit_hours,
   }));
   const slots: SlotRow[] = (slotsResult.data ?? []).map((s) => ({
     id: s.id,
