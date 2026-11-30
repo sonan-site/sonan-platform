@@ -432,6 +432,200 @@ export type Database = {
         }
         Relationships: []
       }
+      booking_slots: {
+        Row: {
+          capacity: number
+          created_at: string
+          deleted_at: string | null
+          duration_minutes: number
+          executors: number | null
+          id: string
+          place: string
+          program_id: string
+          starts_at: string
+          type_id: string
+          updated_at: string
+        }
+        Insert: {
+          capacity: number
+          created_at?: string
+          deleted_at?: string | null
+          duration_minutes?: number
+          executors?: number | null
+          id?: string
+          place: string
+          program_id: string
+          starts_at: string
+          type_id: string
+          updated_at?: string
+        }
+        Update: {
+          capacity?: number
+          created_at?: string
+          deleted_at?: string | null
+          duration_minutes?: number
+          executors?: number | null
+          id?: string
+          place?: string
+          program_id?: string
+          starts_at?: string
+          type_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fk_booking_slots_type"
+            columns: ["type_id", "program_id"]
+            isOneToOne: false
+            referencedRelation: "booking_types"
+            referencedColumns: ["id", "program_id"]
+          },
+        ]
+      }
+      booking_types: {
+        Row: {
+          created_at: string
+          cutoff_hours: number
+          deleted_at: string | null
+          description: string
+          executors: number
+          id: string
+          mode: Database["public"]["Enums"]["booking_mode"]
+          name: string
+          program_id: string
+          quota: number | null
+          range_enabled: boolean
+          range_max_units: number | null
+          sort_order: number
+          track_ids: string[] | null
+          updated_at: string
+          visible: boolean
+        }
+        Insert: {
+          created_at?: string
+          cutoff_hours?: number
+          deleted_at?: string | null
+          description?: string
+          executors?: number
+          id?: string
+          mode?: Database["public"]["Enums"]["booking_mode"]
+          name: string
+          program_id: string
+          quota?: number | null
+          range_enabled?: boolean
+          range_max_units?: number | null
+          sort_order?: number
+          track_ids?: string[] | null
+          updated_at?: string
+          visible?: boolean
+        }
+        Update: {
+          created_at?: string
+          cutoff_hours?: number
+          deleted_at?: string | null
+          description?: string
+          executors?: number
+          id?: string
+          mode?: Database["public"]["Enums"]["booking_mode"]
+          name?: string
+          program_id?: string
+          quota?: number | null
+          range_enabled?: boolean
+          range_max_units?: number | null
+          sort_order?: number
+          track_ids?: string[] | null
+          updated_at?: string
+          visible?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_types_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bookings: {
+        Row: {
+          booked_at: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          created_at: string
+          deleted_at: string | null
+          from_sequence: number | null
+          id: string
+          participant_id: string
+          program_id: string
+          slot_id: string
+          to_sequence: number | null
+          track_id: string | null
+          type_id: string
+          unit_count: number | null
+          updated_at: string
+        }
+        Insert: {
+          booked_at?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          from_sequence?: number | null
+          id?: string
+          participant_id: string
+          program_id: string
+          slot_id: string
+          to_sequence?: number | null
+          track_id?: string | null
+          type_id: string
+          unit_count?: number | null
+          updated_at?: string
+        }
+        Update: {
+          booked_at?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          from_sequence?: number | null
+          id?: string
+          participant_id?: string
+          program_id?: string
+          slot_id?: string
+          to_sequence?: number | null
+          track_id?: string | null
+          type_id?: string
+          unit_count?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_track_id_fkey"
+            columns: ["track_id"]
+            isOneToOne: false
+            referencedRelation: "tracks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_bookings_slot"
+            columns: ["slot_id", "type_id", "program_id"]
+            isOneToOne: false
+            referencedRelation: "booking_slots"
+            referencedColumns: ["id", "type_id", "program_id"]
+          },
+        ]
+      }
       calendar_exceptions: {
         Row: {
           created_at: string
@@ -3489,6 +3683,10 @@ export type Database = {
         }[]
       }
       fn_activity_touch: { Args: never; Returns: undefined }
+      fn_admin_cancel_booking: {
+        Args: { p_booking_id: string; p_reason: string }
+        Returns: undefined
+      }
       fn_admin_update_profile: {
         Args: {
           p_confirmed?: string
@@ -3552,6 +3750,14 @@ export type Database = {
         Returns: number
       }
       fn_ar_digits: { Args: { p_value: string }; Returns: string }
+      fn_archive_booking_slot: {
+        Args: { p_slot_id: string }
+        Returns: undefined
+      }
+      fn_archive_booking_type: {
+        Args: { p_type_id: string }
+        Returns: undefined
+      }
       fn_archive_track: { Args: { p_track_id: string }; Returns: number }
       fn_archive_voice: { Args: { p_id: string }; Returns: undefined }
       fn_ask_config: {
@@ -3656,6 +3862,36 @@ export type Database = {
           track_name: string
         }[]
       }
+      fn_book_slot: {
+        Args: {
+          p_from?: number
+          p_participant_id: string
+          p_slot_id: string
+          p_to?: number
+        }
+        Returns: string
+      }
+      fn_booking_lock: {
+        Args: { p_participant_id: string; p_slot_id: string; p_type_id: string }
+        Returns: undefined
+      }
+      fn_booking_place: {
+        Args: {
+          p_exclude?: string
+          p_from: number
+          p_participant_id: string
+          p_slot_id: string
+          p_to: number
+        }
+        Returns: string
+      }
+      fn_booking_slot_counts: {
+        Args: { p_program_id: string }
+        Returns: {
+          booked: number
+          slot_id: string
+        }[]
+      }
       fn_bootstrap_admin: {
         Args: { p_full_name: string; p_phone: string; p_user_id: string }
         Returns: string
@@ -3668,9 +3904,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      fn_cancel_booking: { Args: { p_booking_id: string }; Returns: undefined }
       fn_carry_units: {
         Args: { p_participant_id: string; p_to_track_id: string }
         Returns: number
+      }
+      fn_change_booking_range: {
+        Args: { p_booking_id: string; p_from: number; p_to: number }
+        Returns: undefined
       }
       fn_close_my_account: { Args: never; Returns: undefined }
       fn_close_session_if_complete: {
@@ -4132,9 +4373,69 @@ export type Database = {
       }
       fn_mark_notifications_seen: { Args: { p_until: string }; Returns: number }
       fn_mark_voices_seen: { Args: never; Returns: number }
+      fn_move_booking: {
+        Args: {
+          p_booking_id: string
+          p_from?: number
+          p_slot_id: string
+          p_to?: number
+        }
+        Returns: string
+      }
       fn_move_participant: {
         Args: { p_participant_id: string; p_session_id: string }
         Returns: undefined
+      }
+      fn_my_bookable: {
+        Args: { p_participant_id: string }
+        Returns: {
+          booked: number
+          capacity: number
+          closes_at: string
+          cutoff_hours: number
+          description: string
+          duration_minutes: number
+          mine: boolean
+          mode: Database["public"]["Enums"]["booking_mode"]
+          place: string
+          quota: number
+          range_enabled: boolean
+          range_max_units: number
+          slot_id: string
+          starts_at: string
+          type_id: string
+          type_name: string
+          used: number
+        }[]
+      }
+      fn_my_booking_row: {
+        Args: { p_booking_id: string }
+        Returns: {
+          closes_at: string
+          id: string
+          participant_id: string
+          slot_id: string
+          type_id: string
+        }[]
+      }
+      fn_my_bookings: {
+        Args: { p_participant_id: string }
+        Returns: {
+          booking_id: string
+          closes_at: string
+          duration_minutes: number
+          from_sequence: number
+          mode: Database["public"]["Enums"]["booking_mode"]
+          place: string
+          queue: number
+          range_enabled: boolean
+          slot_id: string
+          starts_at: string
+          to_sequence: number
+          type_id: string
+          type_name: string
+          unit_count: number
+        }[]
       }
       fn_my_calendar: {
         Args: { p_from: string; p_participant_id: string; p_to: string }
@@ -4634,6 +4935,35 @@ export type Database = {
         }[]
       }
       fn_role_is_system: { Args: { p_role_id: string }; Returns: boolean }
+      fn_save_booking_slot: {
+        Args: {
+          p_capacity: number
+          p_duration_minutes: number
+          p_executors: number
+          p_id: string
+          p_place: string
+          p_starts_at: string
+          p_type_id: string
+        }
+        Returns: string
+      }
+      fn_save_booking_type: {
+        Args: {
+          p_cutoff_hours: number
+          p_description: string
+          p_executors: number
+          p_id: string
+          p_mode: Database["public"]["Enums"]["booking_mode"]
+          p_name: string
+          p_program_id: string
+          p_quota: number
+          p_range_enabled: boolean
+          p_range_max_units: number
+          p_track_ids: string[]
+          p_visible: boolean
+        }
+        Returns: string
+      }
       fn_save_plan: {
         Args: {
           p_base_version?: number
@@ -4717,6 +5047,33 @@ export type Database = {
       fn_skip_question: {
         Args: { p_attempt_id: string; p_question_id: string }
         Returns: Json
+      }
+      fn_slot_queue: {
+        Args: { p_slot_id: string }
+        Returns: {
+          booking_id: string
+          executor: number
+          participant_id: string
+          queue: number
+        }[]
+      }
+      fn_slot_roster: {
+        Args: { p_slot_id: string }
+        Returns: {
+          booked_at: string
+          booked_track_id: string
+          booking_id: string
+          executor: number
+          from_sequence: number
+          full_name: string
+          participant_id: string
+          queue: number
+          registration_no: number
+          to_sequence: number
+          track_changed: boolean
+          track_name: string
+          unit_count: number
+        }[]
       }
       fn_standings_unchecked: {
         Args: { p_exam_id: string; p_track_id: string }
@@ -4957,6 +5314,7 @@ export type Database = {
         | "prizes"
         | "terms"
         | "cta"
+      booking_mode: "in_person" | "remote"
       change_direction: "up" | "down"
       commitment_status: "completed" | "exempt" | "stumbled"
       exam_stage: "interim" | "final"
@@ -5122,6 +5480,7 @@ export const Constants = {
         "terms",
         "cta",
       ],
+      booking_mode: ["in_person", "remote"],
       change_direction: ["up", "down"],
       commitment_status: ["completed", "exempt", "stumbled"],
       exam_stage: ["interim", "final"],

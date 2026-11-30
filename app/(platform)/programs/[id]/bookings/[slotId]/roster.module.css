@@ -1,0 +1,61 @@
+/* كشف الموعد مطبوعاً (adr/0065): الورقة وحدها، بأعمدتها كاملة — بلا قائمةٍ ولا أزرار. */
+.sheet {
+  display: none;
+}
+
+.sheetHead {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-end: var(--space-3);
+}
+
+.sheetTitle {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 3em 3.5em minmax(10em, 1.4fr) 6em 6em minmax(12em, 2fr) 4em 4.5em;
+  border-block-start: 1px solid var(--color-border-strong);
+  font-size: var(--text-xs);
+}
+
+.gridPlain {
+  grid-template-columns: 3em 3.5em minmax(12em, 2fr) 7em 8em 6em;
+}
+
+.grid > span {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.gridHead {
+  font-weight: var(--weight-bold);
+  background: var(--color-surface-sunken);
+}
+
+.load {
+  margin-block-start: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+@media print {
+  :global(body *) {
+    visibility: hidden;
+  }
+
+  .sheet,
+  .sheet * {
+    visibility: visible;
+  }
+
+  .sheet {
+    display: block;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    color: var(--color-text);
+    background: var(--color-bg);
+  }
+}

@@ -10,6 +10,7 @@ import {
   formatRelative,
   riyadhDayEnd,
   riyadhDayStart,
+  riyadhMoment,
   toDateInput,
   toLatinDigits,
 } from "./index";
@@ -67,6 +68,13 @@ describe("التاريخ", () => {
     // واليومان يعودان يومهما في صيغة الإدخال — فلا ينزلق تاريخ النموذج عند فتحه
     expect(toDateInput(riyadhDayStart("2026-10-17"))).toBe("2026-10-17");
     expect(toDateInput(riyadhDayEnd("2026-10-17"))).toBe("2026-10-17");
+  });
+
+  it("موعدٌ بيومه ووقته بتوقيت الرياض يعود يومه ووقته", () => {
+    const at = riyadhMoment("2026-12-07", "19:30");
+    expect(new Date(at).toISOString()).toBe("2026-12-07T16:30:00.000Z");
+    expect(toDateInput(at)).toBe("2026-12-07");
+    expect(toTimeInput(at)).toBe("19:30");
   });
 
   it("الفرق الزمني مقروء بالعربية", () => {

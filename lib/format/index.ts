@@ -149,6 +149,11 @@ export function riyadhDayEnd(day: string): string {
   return `${day}T23:59:59.999${RIYADH_OFFSET}`;
 }
 
+/** لحظةٌ من يومٍ `YYYY-MM-DD` ووقتٍ `HH:MM` بتوقيت الرياض — لموعدٍ يُدخَل يوماً ووقتاً ويُخزَّن `timestamptz`. */
+export function riyadhMoment(day: string, time: string): string {
+  return `${day}T${time}:00${RIYADH_OFFSET}`;
+}
+
 /** صيغة `HH:MM` بتوقيت الرياض — لاتينية، تُقارَن بوقت نهاية الرصد كما تُخزَّن. */
 export function toTimeInput(value: string | Date): string {
   return new Intl.DateTimeFormat("en-GB", {

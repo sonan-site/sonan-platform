@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Check, ChevronLeft, ChevronRight, CircleAlert, CloudAlert, CloudCheck, ExternalLink, Eye, Hourglass, Lock, LoaderCircle, Minus, Undo2, X } from "lucide-react";
+import { BookOpen, CalendarClock, Check, ChevronLeft, ChevronRight, CircleAlert, CloudAlert, CloudCheck, ExternalLink, Eye, Hourglass, Lock, LoaderCircle, Minus, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
@@ -163,6 +163,7 @@ export function JourneyView({
   priorDays,
   exams,
   examsUnavailable,
+  bookings,
   finals,
   eligibility,
   serverClock,
@@ -198,6 +199,8 @@ export function JourneyView({
   exams: JourneyExam[];
   /** تعذّر جلب الاختبارات — تُخفى بطاقتها ويُقال ذلك في سطر. */
   examsUnavailable: boolean;
+  /** بطاقة المواعيد القابلة للحجز (adr/0065) — فارغة إن لم يكن له نوعٌ متاح. */
+  bookings: { name: string; mine: boolean } | null;
   /** النهائي: التأهّل والجلسة، والنتيجة بعد نشرها. */
   finals: JourneyFinal[];
   /** حالة التأهل قبل حسم الفرز — مبدئية أو قرارٌ مسجَّل. */
@@ -696,6 +699,15 @@ export function JourneyView({
         </p>
       ) : null}
       {materialUrl ? <MaterialHint participantId={participantId} url={materialUrl} /> : null}
+      {bookings ? (
+        <div className={styles.materialHint}>
+          <Link href={`/journey/${participantId}/bookings`}>
+            <CalendarClock size={18} aria-hidden />
+            <span>{bookings.mine ? `حجوزاتك في «${bookings.name}»` : `«${bookings.name}» — المواعيد مفتوحة للحجز`}</span>
+            <ChevronLeft size={14} aria-hidden />
+          </Link>
+        </div>
+      ) : null}
       {message.notice ? (
         <p role="status" className={styles.notice}>
           {message.notice}

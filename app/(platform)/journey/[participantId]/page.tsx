@@ -4,7 +4,7 @@ import { JourneyBail } from "@/components/shared/journey-bail";
 import { ErrorState } from "@/components/shared/states";
 import { getSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
-import { now, toDateInput, toTimeInput } from "@/lib/format";
+import { now, toDate, toDateInput, toTimeInput } from "@/lib/format";
 import {
   canMark,
   canUndo,
@@ -132,7 +132,7 @@ export default async function JourneyDayPage({
   const shown = resolveDay(state, requested);
 
   const week = weekRange(state.today);
-  const [tasksResult, rangesResult, sectionsResult, archiveResult, recordResult, examsResult, calendarResult] = await Promise.all([
+  const [tasksResult, rangesResult, sectionsResult, archiveResult, recordResult, examsResult, calendarResult, bookableResult] = await Promise.all([
     db.rpc("fn_day_tasks", { p_participant_id: participantId, p_day: shown }),
     db
       .from("track_content_ranges")
@@ -161,6 +161,8 @@ export default async function JourneyDayPage({
     db.rpc("fn_my_exams", { p_participant_id: participantId }),
     // أيام الأسبوع وراحته لشريط الأسبوع (المرحلة ب · ب١) — تعذّره يُخفي الشريط وحده.
     db.rpc("fn_my_calendar", { p_participant_id: participantId, p_from: week.from, p_to: week.to }),
+    // المواعيد القابلة للحجز (adr/0065) — بطاقةٌ إليها، وتعذّرها يُخفيها وحدها.
+    db.rpc("fn_my_bookable", { p_participant_id: participantId }),
   ]);
 
   // **لا استعلام يبتلع خطأه.** نصيبٌ فارغ يجعل كل نطاقٍ «بعد آخر نصيب المسار».
@@ -284,6 +286,7 @@ export default async function JourneyDayPage({
       priorDays={priorDays}
       // الاختبار ميزةٌ ثانوية في يوم الحفظ: تعذّرها يُخفي بطاقتها ولا يُسقط الرحلة.
       examsUnavailable={examsResult.error !== null}
+      bookings={bookingsHint(bookableResult.data ?? [])}
       finals={finals}
       eligibility={eligibility}
       serverClock={clock}
@@ -301,4 +304,29 @@ export default async function JourneyDayPage({
       }))}
     />
   );
+}
+
+/**
+ * بطاقة المواعيد في «اليوم»: له حجزٌ قادم، أو موعدٌ يقدر على حجزه الآن (مفتوحٌ فيه مقعد وله رصيد).
+ * فارغة = لا بطاقة — فلا تقول «مفتوحة» ومواعيدها كلها ممتلئة أو مغلقة.
+ */
+function bookingsHint(
+  rows: readonly {
+    type_name: string;
+    mine: boolean;
+    closes_at: string;
+    capacity: number;
+    booked: number;
+    quota: number | null;
+    used: number;
+  }[],
+): { name: string; mine: boolean } | null {
+  const clock = now().getTime();
+  const mine = rows.find((r) => r.mine);
+  if (mine) return { name: mine.type_name, mine: true };
+  const open = rows.find(
+    (r) =>
+      toDate(r.closes_at).getTime() > clock && r.booked < r.capacity && (r.quota === null || r.used < r.quota),
+  );
+  return open ? { name: open.type_name, mine: false } : null;
 }

@@ -33,6 +33,7 @@ export function ProgramTabs({
     { href: `${base}/calendar`, label: "التقويم", show: canWrite },
     { href: `${base}/plans`, label: "الخطط", show: canWrite },
     { href: `${base}/exams`, label: "الاختبارات", show: canManageExams },
+    { href: `${base}/bookings`, label: "المواعيد", show: canWrite },
     { href: `${base}/page`, label: "الصفحة المعلنة", show: canWrite },
     { href: `${base}/faq`, label: "الأسئلة الشائعة", show: canWrite },
     { href: `${base}/ask`, label: "المساعد", show: canWrite },
