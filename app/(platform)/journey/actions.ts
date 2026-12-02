@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { type FormState } from "@/lib/auth/form-state";
+import { getSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
 import { userMessage } from "@/lib/db/messages";
+import { toUnitText, UNIT_WINDOW, type UnitTextPayload } from "@/lib/participants/unit-reader";
 import { MAX_DAYS } from "@/lib/plans/engine";
 import { z } from "@/lib/validation/z";
 
@@ -99,4 +101,43 @@ export async function openNextDay(participantId: string): Promise<FormState> {
 
   refresh(parsed.data);
   return {};
+}
+
+
+/**
+ * نصوص وحداتٍ للعارض (`adr/0067`) — «عند الطلب»، وما بعد النافذة الأولى في «ظاهر».
+ *
+ * **الحارس هنا صريح** لأنه قراءةٌ لا دالّة: المشاركة لصاحبها، ثم سياسة
+ * `content_units_read_participant` تقصر القراءة على مادة برنامجه. ولا يُقصر على
+ * نطاق يومه — النصوص نصُّ كتابٍ منشور، والسقف للكلفة لا للحماية (التعارض ٣ في الخطة).
+ */
+export async function loadUnitTexts(
+  participantId: string,
+  sequences: number[],
+): Promise<{ units?: UnitTextPayload[]; error?: string }> {
+  const parsed = z
+    .object({ participantId: z.uuid(), sequences: z.array(z.number().int().min(1).max(1_000_000)).min(1).max(UNIT_WINDOW) })
+    .safeParse({ participantId, sequences });
+  if (!parsed.success) return { error: "طلب غير صالح." };
+
+  const session = await getSession();
+  if (session.status !== "active") return { error: "سجّل الدخول لترى النصوص." };
+  const db = await createClient();
+  const { data: participant, error: participantError } = await db
+    .from("participants")
+    .select("program_id")
+    .eq("id", parsed.data.participantId)
+    .eq("user_id", session.userId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (participantError || !participant) return { error: "تعذّر جلب النصوص." };
+
+  const { data, error } = await db
+    .from("content_units")
+    .select("sequence, label, full_text, attribution")
+    .eq("program_id", participant.program_id)
+    .in("sequence", parsed.data.sequences)
+    .is("deleted_at", null);
+  if (error) return { error: "تعذّر جلب النصوص." };
+  return { units: (data ?? []).map(toUnitText) };
 }

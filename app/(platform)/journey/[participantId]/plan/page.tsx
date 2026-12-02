@@ -22,9 +22,11 @@ import {
   type PlanDay,
   type PlanFilter,
 } from "@/lib/participants/plan-view";
-import type { TrackShare } from "@/lib/plans/engine";
+import { spanParts, type TrackShare } from "@/lib/plans/engine";
+import type { ReaderPart } from "@/lib/participants/unit-reader";
 import { withStarts, type Material } from "@/lib/programs/material";
 import { formatRegistrationNo } from "@/lib/programs/registration";
+import { UnitMaterial, UnitReader } from "../unit-reader";
 import styles from "./plan.module.css";
 
 const FILTERS: { key: PlanFilter; label: string }[] = [
@@ -99,7 +101,7 @@ export default async function JourneyPlanPage({
   }
   if (!state) return bail("لا خطة لمسارك", "خطة مسارك ليست جاهزة.");
 
-  const [planResult, milestonesResult, rangesResult, sectionsResult] = await Promise.all([
+  const [planResult, milestonesResult, rangesResult, sectionsResult, displayResult] = await Promise.all([
     db.rpc("fn_my_plan", { p_participant_id: participantId }),
     db.rpc("fn_my_milestones", { p_participant_id: participantId }),
     db
@@ -114,6 +116,8 @@ export default async function JourneyPlanPage({
       .is("deleted_at", null)
       .order("sort_order")
       .order("created_at"),
+    // حقولٌ تعرض نصوص وحداتها (`adr/0067`) — والتعذّر يُخفي النصوص وحدها.
+    db.from("task_fields").select("id").eq("program_id", program.id).neq("text_display", "hidden").is("deleted_at", null),
   ]);
   if (planResult.error) return <ErrorState body="تعذّر جلب خطتك." />;
   if (rangesResult.error || sectionsResult.error) return <ErrorState body="تعذّر جلب مادة مسارك." />;
@@ -148,6 +152,14 @@ export default async function JourneyPlanPage({
     return audio && share.ranges.some((r) => r.from <= end && r.to >= sec.start) ? [{ id: sec.id, name: sec.name, audio }] : [];
   });
 
+  const withText = new Set(displayResult.error ? [] : (displayResult.data ?? []).map((f) => f.id));
+  const partsOf = (t: PlanDay["tasks"][number]) =>
+    !withText.has(t.fieldId) || t.kind === "counted" || !t.isMaterialLinked
+      ? []
+      : spanParts(true, share, material, t.ordFrom, t.ordTo).flatMap((p) =>
+          p.from !== null && p.to !== null ? [{ from: p.from, to: p.to }] : [],
+        );
+
   const s = state;
   const statusOf = (d: PlanDay): DayStatus => dayStatus(d, s);
   // المحطات ميزةٌ ثانوية: تعذّرها يُخفيها ولا يُسقط الخطة.
@@ -163,6 +175,7 @@ export default async function JourneyPlanPage({
   const base = `/journey/${participantId}/plan`;
 
   return (
+    <UnitMaterial material={material}>
     <div className={styles.page}>
       <section className={styles.summary} aria-label="ملخص الخطة">
         <div className={styles.summaryTop}>
@@ -258,6 +271,7 @@ export default async function JourneyPlanPage({
                         label: t.label,
                         text: taskLines(t, share, material).join("، "),
                         rep: repetitionText(t),
+                        parts: partsOf(t),
                       }))}
                       visible={s.stage !== "not_started" && item.day.day <= lastVisibleDay(s)}
                     />
@@ -269,6 +283,7 @@ export default async function JourneyPlanPage({
         ))
       )}
     </div>
+    </UnitMaterial>
   );
 }
 
@@ -284,7 +299,7 @@ function DayRow({
   day: PlanDay;
   status: DayStatus;
   summary: string;
-  lines: { id: string; label: string; text: string; rep: string | null }[];
+  lines: { id: string; label: string; text: string; rep: string | null; parts: ReaderPart[] }[];
   /** يومٌ تفتحه شاشة اليوم (مضى أو حاضر) — وما بعده يتوسّع هنا للاطلاع. */
   visible: boolean;
 }) {
@@ -323,6 +338,12 @@ function DayRow({
           <li key={l.id}>
             <b>{l.label}</b> {l.text}
             {l.rep ? <span className={styles.rep}> · {l.rep}</span> : null}
+            {/* نصوص اليوم القادم تُجلب عند الطلب — لا شيء منها مع الخطة. */}
+            {l.parts.length > 0 ? (
+              <div className={styles.readerSlot}>
+                <UnitReader participantId={participantId} label={l.label} parts={l.parts} mode="on_demand" />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>

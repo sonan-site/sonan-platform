@@ -24,6 +24,10 @@ import { countRepetition, markField, openNextDay, undoMark } from "../actions";
 import { EligibilityCard, FinalCard, type JourneyEligibility, type JourneyFinal } from "./final-card";
 import { attemptsLeft, isHotExam, lastExamMoment } from "@/lib/participants/exam-card";
 import styles from "./journey.module.css";
+import { UnitMaterial, UnitReader } from "./unit-reader";
+import type { UnitTextDisplay } from "@/lib/plans/engine";
+import type { ReaderPart, UnitTextPayload } from "@/lib/participants/unit-reader";
+import type { Material } from "@/lib/programs/material";
 import { HEAT_LABEL, type StripCell } from "@/lib/participants/progress-view";
 
 /** الحرف من التاريخ نفسه لا من الموضع (٠ الأحد … ٦ السبت). */
@@ -93,6 +97,10 @@ export type TaskRow = {
   count: number;
   markedAt: string | null;
   undoable: boolean;
+  /** عرض نصوص وحداته للمشارك (`adr/0067`) — «مخفي» لما لا مقاطع له على المادة. */
+  display: UnitTextDisplay;
+  /** مقاطع نطاقه بالأرقام المتّصلة — للعارض. */
+  parts: ReaderPart[];
 };
 
 export type ArchiveRow = {
@@ -129,7 +137,8 @@ function percent(value: number): string {
 }
 
 const ofText = (count: number, total: number) => `${formatNumber(count)} من ${formatNumber(total)}`;
-const hasDetails = (t: TaskRow) => t.repetition !== null || t.lines.some((l) => l.fromLabel || l.toLabel);
+const hasDetails = (t: TaskRow) =>
+  t.repetition !== null || t.display !== "hidden" || t.lines.some((l) => l.fromLabel || l.toLabel);
 
 /** مهلة الإتمام التلقائي بعد بلوغ العدد — يرى فيها الحلقة مكتملة، ويُنقص إن أخطأ. */
 const AUTO_MS = 1000;
@@ -159,6 +168,8 @@ export function JourneyView({
   maxDay,
   markable,
   tasks,
+  material,
+  unitTexts,
   archive,
   priorDays,
   exams,
@@ -192,6 +203,10 @@ export function JourneyView({
   /** يُرصد هذا اليوم الآن. */
   markable: boolean;
   tasks: TaskRow[];
+  /** المادة بصيغها — لعناوين الوحدات في العارض. */
+  material: Material;
+  /** النافذة الأولى من نصوص «الظاهر»، وأوائل أطراف النطاقات. */
+  unitTexts: UnitTextPayload[];
   archive: ArchiveRow[];
   /** أيامٌ أتمّها في مساراتٍ قبل هذا — صفرٌ لمن لم يُنقل. */
   priorDays: number;
@@ -522,11 +537,24 @@ export function JourneyView({
           {open.lines.map((line, i) => (
             <div key={i}>
               <p className={styles.passageText}>{line.text}</p>
-              {line.fromLabel ? <p className={styles.quote}>أوله: {line.fromLabel}</p> : null}
-              {line.toLabel ? <p className={styles.quote}>آخره: {line.toLabel}</p> : null}
+              {/* «ظاهر»: النص نفسه تحته — فلا يُكرَّر أوله وآخره. */}
+              {open.display !== "shown" && line.fromLabel ? <p className={styles.quote}>أوله: {line.fromLabel}</p> : null}
+              {open.display !== "shown" && line.toLabel ? <p className={styles.quote}>آخره: {line.toLabel}</p> : null}
             </div>
           ))}
         </div>
+        {open.display !== "hidden" ? (
+          <UnitMaterial material={material}>
+            <UnitReader
+              key={`${day}:${open.fieldId}`}
+              participantId={participantId}
+              label={open.label}
+              parts={open.parts}
+              mode={open.display}
+              initial={unitTexts}
+            />
+          </UnitMaterial>
+        ) : null}
         {open.repetition !== null ? (
           <Ring
             count={count}

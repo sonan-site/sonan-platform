@@ -17,7 +17,8 @@ import {
   resolveDay,
   type JourneyState,
 } from "@/lib/participants/journey";
-import { countedText, spanParts, type TrackShare } from "@/lib/plans/engine";
+import { countedText, spanParts, type TrackShare, type UnitTextDisplay } from "@/lib/plans/engine";
+import { readerSequences, toUnitText, UNIT_WINDOW, type UnitTextPayload } from "@/lib/participants/unit-reader";
 import { withStarts, type Material } from "@/lib/programs/material";
 import { weekRange, weekStrip } from "@/lib/participants/progress-view";
 import { EligibilityCard, FinalCard, toEligibility, toFinals } from "./final-card";
@@ -198,24 +199,39 @@ export default async function JourneyDayPage({
         : spanParts(t.is_material_linked, share, material, t.ord_from, t.ord_to),
   );
 
-  // أوائل الوحدات («إنما الأعمال بالنيات…») لطرفَي كل مقطع — إن كُتبت.
+  // نص الوحدات (`adr/0067`): إعداد عرض كل حقل، ومقاطعه بالأرقام المتّصلة.
+  const parts = spans.map((ps) => ps.flatMap((p) => (p.from !== null && p.to !== null ? [{ from: p.from, to: p.to }] : [])));
+  const fieldIds = rawTasks.map((t) => t.task_field_id);
+  const displayResult =
+    fieldIds.length > 0 ? await db.from("task_fields").select("id, text_display").in("id", fieldIds) : null;
+  // النص ميزةٌ ثانوية: تعذّر الإعداد يُخفيه ولا يُسقط اليوم.
+  const display = new Map<string, UnitTextDisplay>(
+    displayResult?.error ? [] : (displayResult?.data ?? []).map((f) => [f.id, f.text_display]),
+  );
+  const displayOf = (i: number): UnitTextDisplay =>
+    (parts[i] ?? []).length > 0 ? (display.get(rawTasks[i]!.task_field_id) ?? "hidden") : "hidden";
+
+  // أوائل الوحدات («إنما الأعمال بالنيات…») لطرفَي كل مقطع — المكتوبة، وإلا المشتقّة من النص
+  // الكامل. ونافذةٌ أولى من نصوص الحقل «الظاهر» تُجلب معها، وما بعدها عند بلوغه.
   const needed = new Set<number>();
-  for (const parts of spans) {
-    for (const p of parts) {
-      if (p.from !== null) needed.add(p.from);
-      if (p.to !== null) needed.add(p.to);
+  rawTasks.forEach((_, i) => {
+    for (const p of parts[i] ?? []) {
+      needed.add(p.from);
+      needed.add(p.to);
     }
-  }
-  const labels = new Map<number, string>();
+    if (displayOf(i) === "shown") for (const seq of readerSequences(parts[i] ?? []).slice(0, UNIT_WINDOW)) needed.add(seq);
+  });
+  const units = new Map<number, UnitTextPayload>();
   if (needed.size > 0) {
-    const { data: units } = await db
+    const { data } = await db
       .from("content_units")
-      .select("sequence, label")
+      .select("sequence, label, full_text, attribution")
       .eq("program_id", program.id)
       .in("sequence", [...needed])
       .is("deleted_at", null);
-    for (const unit of units ?? []) if (unit.label) labels.set(unit.sequence, unit.label);
+    for (const unit of data ?? []) units.set(unit.sequence, toUnitText(unit));
   }
+  const openingOf = (seq: number | null) => (seq === null ? null : (units.get(seq)?.opening ?? null));
 
   const clock = toTimeInput(now());
   const s = state;
@@ -225,9 +241,11 @@ export default async function JourneyDayPage({
     isRequired: t.is_required,
     lines: (spans[i] ?? []).map((p) => ({
       text: p.text,
-      fromLabel: p.from !== null ? (labels.get(p.from) ?? null) : null,
-      toLabel: p.to !== null && p.to !== p.from ? (labels.get(p.to) ?? null) : null,
+      fromLabel: openingOf(p.from),
+      toLabel: p.to !== p.from ? openingOf(p.to) : null,
     })),
+    display: displayOf(i),
+    parts: parts[i] ?? [],
     repetition: t.repetition,
     count: t.count,
     markedAt: t.marked_at,
@@ -282,6 +300,9 @@ export default async function JourneyDayPage({
       maxDay={lastViewableDay(state)}
       markable={canMark(state, shown, clock)}
       tasks={tasks}
+      material={material}
+      // النافذة الأولى من نصوص «الظاهر» — مع الصفحة لا بعدها.
+      unitTexts={[...units.values()]}
       archive={archive}
       priorDays={priorDays}
       // الاختبار ميزةٌ ثانوية في يوم الحفظ: تعذّرها يُخفي بطاقتها ولا يُسقط الرحلة.

@@ -275,6 +275,11 @@ a.row:active,
   font-size: var(--text-sm);
 }
 
+.readerSlot {
+  margin-block: var(--space-2);
+  font-size: var(--text-base);
+}
+
 .rep {
   color: var(--color-text-muted);
 }
