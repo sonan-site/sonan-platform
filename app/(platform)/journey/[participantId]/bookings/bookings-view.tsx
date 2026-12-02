@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PlaceText } from "@/components/shared/place-text";
 import { useState, useTransition } from "react";
 import { reportAction } from "@/components/shared/action-notice";
 import { Button, Field, FormActions, Select } from "@/components/shared/form";
@@ -212,7 +213,7 @@ export function MyBookingsView({
                 {slotWhen(b.startsAt, b.duration)}
               </p>
               <p style={SUB}>
-                {MODE_LABEL[b.mode]} · {b.place}
+                {MODE_LABEL[b.mode]} · <PlaceText place={b.place} />
               </p>
               {b.range ? <p>{b.range}</p> : null}
               {b.changeable ? (
@@ -279,7 +280,7 @@ export function MyBookingsView({
                   <span>
                     {slotWhen(s.startsAt, s.duration)}
                   </span>
-                  <span style={SUB}>{s.place}</span>
+                  <span style={SUB}><PlaceText place={s.place} /></span>
                   {/* الموعد بلا وقت يبدأ منتصف الليل، فـ«قبل الموعد بكذا» توهم وقتاً آخر: يُعرض إغلاقه نصاً. */}
                   {isWholeDay(s.startsAt, s.duration) && s.open ? (
                     <span style={SUB}>يُغلق حجزه {formatDateTime(s.closesAt)}</span>
@@ -327,7 +328,7 @@ export function MyBookingsView({
           <>
             <p>
               {dialog.type.name}: {slotWhen(dialog.slot.startsAt, dialog.slot.duration)} ·{" "}
-              {dialog.slot.place}
+              <PlaceText place={dialog.slot.place} />
             </p>
             {dialog.type.rangeEnabled ? (
               <RangePicker

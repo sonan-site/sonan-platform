@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PlaceText } from "@/components/shared/place-text";
 import { useActionState, useState, useTransition } from "react";
 import { ActionForm } from "@/components/shared/action-form";
 import { reportAction } from "@/components/shared/action-notice";
@@ -251,7 +252,7 @@ export function BookingsView({
                 {own.map((s) => (
                   <div key={s.id} style={ROW}>
                     <span>{slotWhen(s.startsAt, s.duration)}</span>
-                    <span style={SUB}>{s.place}</span>
+                    <span style={SUB}><PlaceText place={s.place} /></span>
                     <span style={SUB}>
                       حجز {formatNumber(s.booked)} من {formatNumber(s.capacity)} · {counted(s.executors ?? t.executors, EXECUTORS)}
                     </span>

@@ -29,6 +29,7 @@ export type Database = {
           track_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active: number
           audience: string
@@ -84,6 +85,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -114,6 +116,7 @@ export type Database = {
           question_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           created_at?: string
@@ -163,6 +166,7 @@ export type Database = {
           track_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -218,6 +222,7 @@ export type Database = {
           status: Database["public"]["Enums"]["publish_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           created_at?: string
@@ -262,6 +267,7 @@ export type Database = {
           program_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           asked?: number
           audience: string
@@ -308,6 +314,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer?: string | null
           audience: string
@@ -364,6 +371,7 @@ export type Database = {
           storage_path: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -404,6 +412,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -450,6 +459,7 @@ export type Database = {
           units: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           created_at?: string
@@ -526,6 +536,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -577,6 +588,7 @@ export type Database = {
           type_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           capacity: number
           created_at?: string
@@ -635,6 +647,7 @@ export type Database = {
           updated_at: string
           visible: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           cutoff_hours?: number
@@ -706,6 +719,7 @@ export type Database = {
           unit_count: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booked_at?: string
           cancel_reason?: string | null
@@ -776,6 +790,7 @@ export type Database = {
           track_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -827,6 +842,7 @@ export type Database = {
           track_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           calendar_date: string
           compensated_at?: string | null
@@ -892,6 +908,7 @@ export type Database = {
           sequence: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -942,6 +959,7 @@ export type Database = {
           undone_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           completed_at: string
           created_at?: string
@@ -1002,6 +1020,7 @@ export type Database = {
           track_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_number: number
@@ -1059,6 +1078,7 @@ export type Database = {
           task_field_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_amount: number
           created_at?: string
@@ -1105,6 +1125,7 @@ export type Database = {
           program_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -1142,6 +1163,7 @@ export type Database = {
           track_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deadline: string
@@ -1191,6 +1213,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deduction_value: number
@@ -1240,6 +1263,7 @@ export type Database = {
           question_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -1284,6 +1308,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           criterion_id: string
@@ -1337,6 +1362,7 @@ export type Database = {
           units: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           computed_at: string
           created_at?: string
@@ -1418,6 +1444,7 @@ export type Database = {
           track_result_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -1506,6 +1533,7 @@ export type Database = {
           status: Database["public"]["Enums"]["session_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           created_at?: string
@@ -1557,6 +1585,7 @@ export type Database = {
           track_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -1612,7 +1641,7 @@ export type Database = {
           exam_id: string
           id: string
           pass_percentage: number
-          places: Json
+          places: NonNullable<Json>
           prizes_block_id: string | null
           published_at: string | null
           published_by: string | null
@@ -1620,6 +1649,7 @@ export type Database = {
           updated_at: string
           withdraw_reason: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string
           approved_by: string
@@ -1629,7 +1659,7 @@ export type Database = {
           exam_id: string
           id?: string
           pass_percentage: number
-          places?: Json
+          places?: NonNullable<Json>
           prizes_block_id?: string | null
           published_at?: string | null
           published_by?: string | null
@@ -1646,7 +1676,7 @@ export type Database = {
           exam_id?: string
           id?: string
           pass_percentage?: number
-          places?: Json
+          places?: NonNullable<Json>
           prizes_block_id?: string | null
           published_at?: string | null
           published_by?: string | null
@@ -1705,6 +1735,7 @@ export type Database = {
           track_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           award_percentage?: number | null
           closes_at?: string | null
@@ -1794,6 +1825,7 @@ export type Database = {
           track_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           created_at?: string
@@ -1863,6 +1895,7 @@ export type Database = {
           undone_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_number: number
@@ -1930,6 +1963,7 @@ export type Database = {
           program_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -1971,6 +2005,7 @@ export type Database = {
           status: Database["public"]["Enums"]["publish_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           category?: string
@@ -2016,6 +2051,7 @@ export type Database = {
           session_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           created_at?: string
@@ -2065,6 +2101,7 @@ export type Database = {
           unit_count: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audio_url?: string | null
           created_at?: string
@@ -2106,6 +2143,7 @@ export type Database = {
           label: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -2130,7 +2168,7 @@ export type Database = {
           deleted_at: string | null
           id: string
           kind: string
-          payload: Json
+          payload: NonNullable<Json>
           pushed_at: string | null
           read_at: string | null
           recipient_id: string
@@ -2139,12 +2177,13 @@ export type Database = {
           status: Database["public"]["Enums"]["notification_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
           id?: string
           kind: string
-          payload?: Json
+          payload?: NonNullable<Json>
           pushed_at?: string | null
           read_at?: string | null
           recipient_id: string
@@ -2158,7 +2197,7 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           kind?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           pushed_at?: string | null
           read_at?: string | null
           recipient_id?: string
@@ -2180,7 +2219,7 @@ export type Database = {
       page_blocks: {
         Row: {
           block_type: Database["public"]["Enums"]["block_type"]
-          content: Json
+          content: NonNullable<Json>
           created_at: string
           deleted_at: string | null
           id: string
@@ -2188,9 +2227,10 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           block_type: Database["public"]["Enums"]["block_type"]
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -2200,7 +2240,7 @@ export type Database = {
         }
         Update: {
           block_type?: Database["public"]["Enums"]["block_type"]
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -2235,6 +2275,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           baseline_percentage?: number | null
           created_at?: string
@@ -2289,16 +2330,17 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
-          mapping: Json
+          mapping: NonNullable<Json>
           name: string
           program_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
           id?: string
-          mapping: Json
+          mapping: NonNullable<Json>
           name: string
           program_id: string
           updated_at?: string
@@ -2307,7 +2349,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
-          mapping?: Json
+          mapping?: NonNullable<Json>
           name?: string
           program_id?: string
           updated_at?: string
@@ -2337,6 +2379,7 @@ export type Database = {
           updated_at: string
           value: number | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number | null
           created_at?: string
@@ -2390,10 +2433,11 @@ export type Database = {
           id: string
           note: string
           plan_id: string
-          snapshot: Json
+          snapshot: NonNullable<Json>
           updated_at: string
           version_number: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -2401,7 +2445,7 @@ export type Database = {
           id?: string
           note: string
           plan_id: string
-          snapshot: Json
+          snapshot: NonNullable<Json>
           updated_at?: string
           version_number: number
         }
@@ -2412,7 +2456,7 @@ export type Database = {
           id?: string
           note?: string
           plan_id?: string
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           updated_at?: string
           version_number?: number
         }
@@ -2437,6 +2481,7 @@ export type Database = {
           track_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_count?: number
@@ -2484,6 +2529,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -2524,7 +2570,9 @@ export type Database = {
           terms_version: string | null
           updated_at: string
           user_id: string
+          fn_profile_is_complete: boolean | null
         }
+        ComputedFields: "fn_profile_is_complete"
         Insert: {
           birth_date?: string | null
           created_at?: string
@@ -2579,6 +2627,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -2651,6 +2700,7 @@ export type Database = {
           updated_at: string
           work_days: number[]
         }
+        ComputedFields: never
         Insert: {
           allowed_gender?: Database["public"]["Enums"]["gender"] | null
           award_percentage?: number | null
@@ -2753,6 +2803,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -2792,6 +2843,7 @@ export type Database = {
           text: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -2837,6 +2889,7 @@ export type Database = {
           updated_at: string
           usage: Database["public"]["Enums"]["question_usage"]
         }
+        ComputedFields: never
         Insert: {
           content_unit_id: string
           correct_answer_text?: string
@@ -2898,6 +2951,7 @@ export type Database = {
           occurred_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           created_at?: string
@@ -2928,6 +2982,7 @@ export type Database = {
           selected_option_ids: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           answered_at?: string | null
           attempt_id: string
@@ -2983,6 +3038,7 @@ export type Database = {
           submitted_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt_no: number
           created_at?: string
@@ -3041,6 +3097,7 @@ export type Database = {
           reason: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3080,6 +3137,7 @@ export type Database = {
           role_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3116,6 +3174,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3146,6 +3205,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3183,6 +3243,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3223,6 +3284,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           absent_at?: string | null
           absent_by?: string | null
@@ -3275,8 +3337,9 @@ export type Database = {
           key: string
           scope_program_id: string | null
           updated_at: string
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3285,7 +3348,7 @@ export type Database = {
           key: string
           scope_program_id?: string | null
           updated_at?: string
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           created_at?: string
@@ -3295,7 +3358,7 @@ export type Database = {
           key?: string
           scope_program_id?: string | null
           updated_at?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -3308,6 +3371,7 @@ export type Database = {
           path: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           created_at?: string
@@ -3343,6 +3407,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           count_unit?: string | null
           created_at?: string
@@ -3402,6 +3467,7 @@ export type Database = {
           to_track_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           baseline_percentage: number
           created_at?: string
@@ -3469,6 +3535,7 @@ export type Database = {
           track_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3525,6 +3592,7 @@ export type Database = {
           updated_at: string
           work_days: number[] | null
         }
+        ComputedFields: never
         Insert: {
           capacity?: number | null
           compensation_enabled?: boolean | null
@@ -3595,6 +3663,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -3634,7 +3703,7 @@ export type Database = {
         Row: {
           body: string
           closed_at: string | null
-          context: Json
+          context: NonNullable<Json>
           created_at: string
           deleted_at: string | null
           id: string
@@ -3653,10 +3722,11 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           closed_at?: string | null
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3678,7 +3748,7 @@ export type Database = {
         Update: {
           body?: string
           closed_at?: string | null
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           deleted_at?: string | null
           id?: string
@@ -3806,7 +3876,7 @@ export type Database = {
           weekday: number
         }[]
       }
-      fn_activity_rollup: { Args: never; Returns: number }
+      fn_activity_rollup: { Args: Record<PropertyKey, never>; Returns: number }
       fn_activity_stats: {
         Args: {
           p_audience: string
@@ -3822,7 +3892,10 @@ export type Database = {
           signed_in: number
         }[]
       }
-      fn_activity_touch: { Args: never; Returns: undefined }
+      fn_activity_touch: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       fn_admin_cancel_booking: {
         Args: { p_booking_id: string; p_reason: string }
         Returns: undefined
@@ -3918,7 +3991,7 @@ export type Database = {
       fn_archive_track: { Args: { p_track_id: string }; Returns: number }
       fn_archive_voice: { Args: { p_id: string }; Returns: undefined }
       fn_ask_config: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           enabled: boolean
           model: string
@@ -3985,7 +4058,7 @@ export type Database = {
       }
       fn_attempt_state: { Args: { p_attempt_id: string }; Returns: Json }
       fn_attention_items: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           amount: number
           kind: string
@@ -4006,7 +4079,7 @@ export type Database = {
         }
         Returns: undefined
       }
-      fn_auth_showcase: { Args: never; Returns: Json }
+      fn_auth_showcase: { Args: Record<PropertyKey, never>; Returns: Json }
       fn_bank_coverage: {
         Args: { p_program_id: string }
         Returns: {
@@ -4099,7 +4172,10 @@ export type Database = {
         Args: { p_booking_id: string; p_from: number; p_to: number }
         Returns: undefined
       }
-      fn_close_my_account: { Args: never; Returns: undefined }
+      fn_close_my_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       fn_close_session_if_complete: {
         Args: { p_session_id: string }
         Returns: undefined
@@ -4166,7 +4242,7 @@ export type Database = {
         Returns: string
       }
       fn_dashboard_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           participants: number
           programs: number
@@ -4208,7 +4284,7 @@ export type Database = {
       }
       fn_delete_account: { Args: { p_user_id: string }; Returns: undefined }
       fn_deleted_accounts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           deleted_at: string
           full_name: string
@@ -4434,7 +4510,7 @@ export type Database = {
         Args: { p_bucket: string; p_max: number; p_seconds: number }
         Returns: boolean
       }
-      fn_home_featured: { Args: never; Returns: string }
+      fn_home_featured: { Args: Record<PropertyKey, never>; Returns: string }
       fn_identity_masked: {
         Args: { p_user_id: string }
         Returns: {
@@ -4468,7 +4544,7 @@ export type Database = {
         Args: { p_key: string; p_track_id: string }
         Returns: undefined
       }
-      fn_is_active: { Args: never; Returns: boolean }
+      fn_is_active: { Args: Record<PropertyKey, never>; Returns: boolean }
       fn_is_program_day: {
         Args: { p_date: string; p_program_id: string; p_track_id: string }
         Returns: boolean
@@ -4514,7 +4590,7 @@ export type Database = {
         }[]
       }
       fn_judge_sessions: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           approved: number
           exam_name: string
@@ -4558,7 +4634,7 @@ export type Database = {
         Returns: Json
       }
       fn_mark_notifications_seen: { Args: { p_until: string }; Returns: number }
-      fn_mark_voices_seen: { Args: never; Returns: number }
+      fn_mark_voices_seen: { Args: Record<PropertyKey, never>; Returns: number }
       fn_move_booking: {
         Args: {
           p_booking_id: string
@@ -4636,7 +4712,7 @@ export type Database = {
         }[]
       }
       fn_my_duties: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           contact: string
           day_count: number
@@ -4706,7 +4782,7 @@ export type Database = {
           session_name: string
         }[]
       }
-      fn_my_has_password: { Args: never; Returns: boolean }
+      fn_my_has_password: { Args: Record<PropertyKey, never>; Returns: boolean }
       fn_my_milestones: {
         Args: { p_participant_id: string }
         Returns: {
@@ -4735,10 +4811,13 @@ export type Database = {
           unread: boolean
         }[]
       }
-      fn_my_notifications_unseen: { Args: never; Returns: boolean }
+      fn_my_notifications_unseen: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       fn_my_participant: { Args: { p_program_id: string }; Returns: string }
       fn_my_permissions: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           permission_code: string
           scope_program_id: string
@@ -4772,7 +4851,7 @@ export type Database = {
         Returns: string[]
       }
       fn_my_voices: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           body: string
           created_at: string
@@ -4787,8 +4866,8 @@ export type Database = {
           title: string
         }[]
       }
-      fn_my_voices_unseen: { Args: never; Returns: number }
-      fn_non_arabic_names: { Args: never; Returns: number }
+      fn_my_voices_unseen: { Args: Record<PropertyKey, never>; Returns: number }
+      fn_non_arabic_names: { Args: Record<PropertyKey, never>; Returns: number }
       fn_open_next_day: { Args: { p_participant_id: string }; Returns: Json }
       fn_open_next_day_at: {
         Args: { p_at: string; p_participant_id: string }
@@ -4825,7 +4904,7 @@ export type Database = {
         }[]
       }
       fn_pending_invites: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           email: string
           invited_at: string
@@ -4847,7 +4926,12 @@ export type Database = {
       fn_plan_snapshot: { Args: { p_plan_id: string }; Returns: Json }
       fn_plan_tracks: { Args: { p_plan_id: string }; Returns: string[] }
       fn_profile_is_complete: {
-        Args: { p: Database["public"]["Tables"]["profiles"]["Row"] }
+        Args: {
+          p: Omit<
+            Database["public"]["Tables"]["profiles"]["Row"],
+            Database["public"]["Tables"]["profiles"]["ComputedFields"]
+          >
+        }
         Returns: boolean
       }
       fn_program_days_through: {
@@ -4910,7 +4994,7 @@ export type Database = {
         }[]
       }
       fn_programs_publish_state: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           can_write: boolean
           id: string
@@ -5006,7 +5090,7 @@ export type Database = {
         Returns: boolean
       }
       fn_push_is_mine: { Args: { p_endpoint: string }; Returns: boolean }
-      fn_push_kick: { Args: never; Returns: undefined }
+      fn_push_kick: { Args: Record<PropertyKey, never>; Returns: undefined }
       fn_push_prune: { Args: { p_days?: number }; Returns: number }
       fn_push_report: {
         Args: { p_id: string; p_outcome: string }
@@ -5022,7 +5106,7 @@ export type Database = {
         }
         Returns: undefined
       }
-      fn_push_sweep: { Args: never; Returns: undefined }
+      fn_push_sweep: { Args: Record<PropertyKey, never>; Returns: undefined }
       fn_push_targets: {
         Args: { p_users: string[] }
         Returns: {
@@ -5087,7 +5171,7 @@ export type Database = {
         }[]
       }
       fn_reciter_slots: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           booked: number
           closes_at: string
@@ -5379,7 +5463,7 @@ export type Database = {
         Returns: undefined
       }
       fn_storage_purge_pending: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           bucket: string
           path: string
@@ -5416,7 +5500,10 @@ export type Database = {
           phone: string
         }[]
       }
-      fn_temp_password_void_expired: { Args: never; Returns: number }
+      fn_temp_password_void_expired: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_track_change_carry_preview: {
         Args: { p_request_id: string }
         Returns: {
@@ -5531,7 +5618,7 @@ export type Database = {
         Returns: {
           body: string
           closed_at: string | null
-          context: Json
+          context: NonNullable<Json>
           created_at: string
           deleted_at: string | null
           id: string

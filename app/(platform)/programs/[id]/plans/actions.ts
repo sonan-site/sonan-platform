@@ -200,10 +200,10 @@ export async function saveImportMapping(programId: string, name: string, mapping
     .is("deleted_at", null)
     .maybeSingle();
   const { error } = existing
-    ? await db.from("plan_import_mappings").update({ mapping: parsed.data.mapping as unknown as Json }).eq("id", existing.id)
+    ? await db.from("plan_import_mappings").update({ mapping: parsed.data.mapping as unknown as NonNullable<Json> }).eq("id", existing.id)
     : await db
         .from("plan_import_mappings")
-        .insert({ program_id: programId, name: parsed.data.name, mapping: parsed.data.mapping as unknown as Json });
+        .insert({ program_id: programId, name: parsed.data.name, mapping: parsed.data.mapping as unknown as NonNullable<Json> });
   if (error) return { error: "تعذّر حفظ القالب." };
   revalidatePath(`/programs/${programId}/plans`, "layout");
   return { notice: existing ? "حُدِّث القالب." : "حُفظ القالب." };

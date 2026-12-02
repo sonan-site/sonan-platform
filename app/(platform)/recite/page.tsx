@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlaceText } from "@/components/shared/place-text";
 import { EmptyState, ErrorState } from "@/components/shared/states";
 import { canRecite, loadReciterSlots } from "@/lib/bookings/reciter";
 import { slotWhen } from "@/lib/bookings/words";
@@ -31,7 +32,7 @@ export default async function RecitePage() {
               >
                 <span className={styles.itemName}>{s.typeName}</span>
                 <span className={styles.muted}>
-                  {slotWhen(s.startsAt, s.duration)} · {s.place}
+                  {slotWhen(s.startsAt, s.duration)} · <PlaceText place={s.place} linked={false} />
                 </span>
                 <span>
                   {s.queued ? `أنت المنفّذ ${formatNumber(s.executorNo)} · ` : ""}رُصد لـ{formatNumber(s.recited)} من{" "}

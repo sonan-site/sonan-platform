@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlaceText } from "@/components/shared/place-text";
 import { EmptyState, ErrorState } from "@/components/shared/states";
 import { canRecite, loadReciterRoster, type ReciterLine } from "@/lib/bookings/reciter";
 import { slotWhen } from "@/lib/bookings/words";
@@ -55,7 +56,7 @@ export default async function ReciteSlotPage({ params }: { params: Promise<{ slo
       <div>
         <h1>{slot.typeName}</h1>
         <p className={styles.muted}>
-          {slotWhen(slot.startsAt, slot.duration)} · {slot.place}
+          {slotWhen(slot.startsAt, slot.duration)} · <PlaceText place={slot.place} />
         </p>
         {NOTE[slot.window] ? <p className={styles.muted}>{NOTE[slot.window]}</p> : null}
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PlaceText } from "@/components/shared/place-text";
 import { Fragment, useState, useTransition } from "react";
 import { reportAction } from "@/components/shared/action-notice";
 import { DataTable, type Column } from "@/components/shared/data-table";
@@ -234,7 +235,7 @@ export function RosterView({
         <div className={styles.sheetHead}>
           <span className={styles.sheetTitle}>كشف {type.name}</span>
           <span>
-            {when} · {slot.place}
+            {when} · <PlaceText place={slot.place} />
           </span>
           <span>صدر {formatDateTime(issuedAt)}</span>
         </div>
