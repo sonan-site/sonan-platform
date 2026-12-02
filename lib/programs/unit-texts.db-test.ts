@@ -42,7 +42,7 @@ async function asRole<T>(role: "authenticated" | "anon", uid: string | null, wor
 }
 const asUser = <T>(uid: string, work: () => Promise<T>) => asRole("authenticated", uid, work);
 
-type Row = { sequence: number; full_text?: string | null; attribution?: string | null; label?: string | null };
+type Row = { sequence: number; id?: string; full_text?: string | null; attribution?: string | null; label?: string | null };
 
 const setTexts = (rows: Row[], { uid = WRITER, setLabel = false, program = programId } = {}) =>
   asUser(uid, () =>
@@ -234,6 +234,21 @@ describe("كلها أو لا شيء", () => {
       ),
     ).rejects.toThrow(/السطر 1 بلا رقم وحدة صحيح/);
     await expect(setTexts([])).rejects.toThrow(/لا أسطر/);
+  });
+
+  it("**السطر بمعرّف وحدته يُكتب عليها وحدها:** معرّفٌ لا يطابق رقمه يُرفض", async () => {
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.content_units where program_id = $1 and sequence in (2, 3) order by sequence`,
+      [programId],
+    );
+    const [second, third] = rows.map((r) => r.id);
+    await expect(setTexts([{ sequence: 2, id: third!, full_text: "على غيرها" }])).rejects.toThrow(
+      /تغيّر رقم الوحدة 2 منذ فتحت الصفحة/,
+    );
+    expect((await unit(2)).full_text).not.toBe("على غيرها");
+    await expect(setTexts([{ sequence: 2, id: "ليس-معرّفاً" }])).rejects.toThrow(/السطر 1 بلا رقم وحدة صحيح/);
+    const before = (await unit(2)).full_text;
+    expect((await setTexts([{ sequence: 2, id: second!, full_text: before }])).rows[0]!.n).toBe(1);
   });
 
   it("والقيد على الجدول يمنع الطول الزائد ولو كُتب مباشرة", async () => {

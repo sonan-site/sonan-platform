@@ -140,3 +140,21 @@ export function labelsReplaced(rows: UnitTextRow[], current: ReadonlyMap<number,
     return before !== null && before !== (r.label ?? null);
   }).length;
 }
+
+/**
+ * الوحدات التي سيُفرغ فيها حقلٌ مكتوب: سطرٌ في الملف خانته فارغة، والوحدة لها قيمة.
+ * «الخانة الفارغة تُفرغ حقلها» قرارٌ صحيح، لكنه لا يقع على المُعِدّ بلا علم.
+ */
+export function fieldsCleared(
+  rows: UnitTextRow[],
+  field: "full_text" | "attribution",
+  written: ReadonlySet<number>,
+): number {
+  return rows.filter((r) => r[field] === null && written.has(r.sequence)).length;
+}
+
+/** حدّ ما يُرسل في نداءٍ واحد — حدّ إجراءات الخادم ١ ميغابايت، والباقي للغلاف. */
+export const MAX_PAYLOAD_BYTES = 900_000;
+
+/** حجم الأسطر مرسلةً — بالبايت في UTF-8 كما تُرسل. */
+export const payloadBytes = (rows: UnitTextRow[]): number => new TextEncoder().encode(JSON.stringify(rows)).length;

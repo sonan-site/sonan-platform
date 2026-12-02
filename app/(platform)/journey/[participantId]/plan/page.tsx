@@ -26,7 +26,7 @@ import { spanParts, type TrackShare } from "@/lib/plans/engine";
 import type { ReaderPart } from "@/lib/participants/unit-reader";
 import { withStarts, type Material } from "@/lib/programs/material";
 import { formatRegistrationNo } from "@/lib/programs/registration";
-import { UnitMaterial, UnitReader } from "../unit-reader";
+import { LazyDay, UnitMaterial, UnitReader } from "../unit-reader";
 import styles from "./plan.module.css";
 
 const FILTERS: { key: PlanFilter; label: string }[] = [
@@ -117,7 +117,12 @@ export default async function JourneyPlanPage({
       .order("sort_order")
       .order("created_at"),
     // حقولٌ تعرض نصوص وحداتها (`adr/0067`) — والتعذّر يُخفي النصوص وحدها.
-    db.from("task_fields").select("id").eq("program_id", program.id).neq("text_display", "hidden").is("deleted_at", null),
+    db
+      .from("task_fields")
+      .select("id, text_display")
+      .eq("program_id", program.id)
+      .neq("text_display", "hidden")
+      .is("deleted_at", null),
   ]);
   if (planResult.error) return <ErrorState body="تعذّر جلب خطتك." />;
   if (rangesResult.error || sectionsResult.error) return <ErrorState body="تعذّر جلب مادة مسارك." />;
@@ -152,7 +157,7 @@ export default async function JourneyPlanPage({
     return audio && share.ranges.some((r) => r.from <= end && r.to >= sec.start) ? [{ id: sec.id, name: sec.name, audio }] : [];
   });
 
-  const withText = new Set(displayResult.error ? [] : (displayResult.data ?? []).map((f) => f.id));
+  const withText = new Map(displayResult.error ? [] : (displayResult.data ?? []).map((f) => [f.id, f.text_display]));
   const partsOf = (t: PlanDay["tasks"][number]) =>
     !withText.has(t.fieldId) || t.kind === "counted" || !t.isMaterialLinked
       ? []
@@ -272,6 +277,7 @@ export default async function JourneyPlanPage({
                         text: taskLines(t, share, material).join("، "),
                         rep: repetitionText(t),
                         parts: partsOf(t),
+                        mode: withText.get(t.fieldId) === "shown" ? ("shown" as const) : ("on_demand" as const),
                       }))}
                       visible={s.stage !== "not_started" && item.day.day <= lastVisibleDay(s)}
                     />
@@ -299,7 +305,7 @@ function DayRow({
   day: PlanDay;
   status: DayStatus;
   summary: string;
-  lines: { id: string; label: string; text: string; rep: string | null; parts: ReaderPart[] }[];
+  lines: { id: string; label: string; text: string; rep: string | null; parts: ReaderPart[]; mode: "shown" | "on_demand" }[];
   /** يومٌ تفتحه شاشة اليوم (مضى أو حاضر) — وما بعده يتوسّع هنا للاطلاع. */
   visible: boolean;
 }) {
@@ -328,25 +334,29 @@ function DayRow({
     );
   }
   return (
-    <details className={styles.row}>
-      <summary className={styles.rowHead}>
-        {head}
-        <ChevronDown size={16} aria-hidden className={styles.chev} />
-      </summary>
+    <LazyDay
+      className={styles.row}
+      summary={
+        <summary className={styles.rowHead}>
+          {head}
+          <ChevronDown size={16} aria-hidden className={styles.chev} />
+        </summary>
+      }
+    >
       <ul className={styles.lines}>
         {lines.map((l) => (
           <li key={l.id}>
             <b>{l.label}</b> {l.text}
             {l.rep ? <span className={styles.rep}> · {l.rep}</span> : null}
-            {/* نصوص اليوم القادم تُجلب عند الطلب — لا شيء منها مع الخطة. */}
+            {/* نصوص اليوم القادم لا تأتي مع الخطة: «ظاهر» تُجلب بفتح اليوم، و«عند الطلب» بزرّها. */}
             {l.parts.length > 0 ? (
               <div className={styles.readerSlot}>
-                <UnitReader participantId={participantId} label={l.label} parts={l.parts} mode="on_demand" />
+                <UnitReader participantId={participantId} label={l.label} parts={l.parts} mode={l.mode} />
               </div>
             ) : null}
           </li>
         ))}
       </ul>
-    </details>
+    </LazyDay>
   );
 }

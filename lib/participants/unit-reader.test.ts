@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missingWindow, readerSequences, toUnitText, UNIT_WINDOW } from "./unit-reader";
+import { LOOKAHEAD, missingWindow, readerSequences, toUnitText, UNIT_WINDOW } from "./unit-reader";
 
 describe("عارض نصوص الوحدات", () => {
   it("وحدات المقاطع بترتيبها، والفجوة بين مقطعين لا تُعرض", () => {
@@ -12,6 +12,13 @@ describe("عارض نصوص الوحدات", () => {
     expect(missingWindow(seq, 0, new Set())).toHaveLength(UNIT_WINDOW);
     expect(missingWindow(seq, 0, new Set(seq.slice(0, UNIT_WINDOW)))).toEqual([]);
     expect(missingWindow(seq, 25, new Set([26, 27]))).toEqual([28, 29, 30]);
+  });
+
+  it("لا نداء لكل خطوة: لا جلب ما دام القريب مجلوباً، ثم نافذةٌ كاملة", () => {
+    const seq = Array.from({ length: 30 }, (_, i) => i + 1);
+    const first = new Set(seq.slice(0, UNIT_WINDOW));
+    for (let i = 0; i <= UNIT_WINDOW - LOOKAHEAD; i++) expect(missingWindow(seq, i, first)).toEqual([]);
+    expect(missingWindow(seq, UNIT_WINDOW - LOOKAHEAD + 1, first)).toEqual(seq.slice(UNIT_WINDOW, UNIT_WINDOW * 2));
   });
 
   it("أول الكلمات المكتوب يغلب، وإلا المشتقّ من النص الكامل", () => {

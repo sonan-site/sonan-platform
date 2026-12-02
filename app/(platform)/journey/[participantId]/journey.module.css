@@ -438,6 +438,8 @@ button.step:active {
   font-size: var(--text-lg);
   line-height: var(--leading-relaxed);
   text-align: start;
+  /* البيت بشطريه وخليةٌ فيها سطرٌ جديد تبقى أسطراً. */
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
@@ -465,21 +467,16 @@ button.step:active {
 }
 
 .readerError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   color: var(--color-danger);
   background: var(--color-danger-surface);
-}
-
-.readerRetry {
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-  background: none;
-  cursor: pointer;
 }
 
 .readerSkeleton {
@@ -532,12 +529,12 @@ button.step:active {
   align-self: center;
 }
 
-.readerStep:active:not(:disabled),
+.readerStep:active:not([aria-disabled="true"]),
 .readerOpen:active {
   transform: scale(0.97);
 }
 
-.readerStep:disabled {
+.readerStep[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
@@ -739,7 +736,7 @@ button.step:active {
     animation: none;
   }
 
-  .readerStep:active:not(:disabled),
+  .readerStep:active:not([aria-disabled="true"]),
   .readerOpen:active {
     transform: none;
   }

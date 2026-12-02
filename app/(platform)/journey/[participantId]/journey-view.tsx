@@ -170,6 +170,7 @@ export function JourneyView({
   tasks,
   material,
   unitTexts,
+  unitsPreloaded,
   archive,
   priorDays,
   exams,
@@ -207,6 +208,8 @@ export function JourneyView({
   material: Material;
   /** النافذة الأولى من نصوص «الظاهر»، وأوائل أطراف النطاقات. */
   unitTexts: UnitTextPayload[];
+  /** جلبُ الصفحة للنصوص نجح — وإلا جلبها العارض بنفسه. */
+  unitsPreloaded: boolean;
   archive: ArchiveRow[];
   /** أيامٌ أتمّها في مساراتٍ قبل هذا — صفرٌ لمن لم يُنقل. */
   priorDays: number;
@@ -538,8 +541,16 @@ export function JourneyView({
             <div key={i}>
               <p className={styles.passageText}>{line.text}</p>
               {/* «ظاهر»: النص نفسه تحته — فلا يُكرَّر أوله وآخره. */}
-              {open.display !== "shown" && line.fromLabel ? <p className={styles.quote}>أوله: {line.fromLabel}</p> : null}
-              {open.display !== "shown" && line.toLabel ? <p className={styles.quote}>آخره: {line.toLabel}</p> : null}
+              {open.display !== "shown" && line.fromLabel ? (
+                <p>
+                  أوله: <span className={styles.quote}>{line.fromLabel}</span>
+                </p>
+              ) : null}
+              {open.display !== "shown" && line.toLabel ? (
+                <p>
+                  آخره: <span className={styles.quote}>{line.toLabel}</span>
+                </p>
+              ) : null}
             </div>
           ))}
         </div>
@@ -552,6 +563,7 @@ export function JourneyView({
               parts={open.parts}
               mode={open.display}
               initial={unitTexts}
+              preloaded={unitsPreloaded}
             />
           </UnitMaterial>
         ) : null}

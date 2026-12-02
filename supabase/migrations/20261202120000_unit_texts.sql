@@ -79,7 +79,9 @@ begin
      or coalesce(e.x->>'sequence', '') !~ '^[1-9][0-9]{0,8}$'
      or coalesce(jsonb_typeof(e.x->'full_text'), 'null') not in ('string', 'null')
      or coalesce(jsonb_typeof(e.x->'attribution'), 'null') not in ('string', 'null')
-     or coalesce(jsonb_typeof(e.x->'label'), 'null') not in ('string', 'null');
+     or coalesce(jsonb_typeof(e.x->'label'), 'null') not in ('string', 'null')
+     or coalesce(e.x->>'id', '00000000-0000-0000-0000-000000000000')
+          !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
   if v_bad is not null then
     raise exception 'لم يُكتب شيء: السطر % بلا رقم وحدة صحيح', v_bad using errcode = '22023';
   end if;
@@ -101,6 +103,20 @@ begin
   );
   if v_bad is not null then
     raise exception 'لم يُكتب شيء: الوحدة % غير موجودة في المادة', v_bad using errcode = '22023';
+  end if;
+
+  -- السطر الذي يحمل معرّف وحدته (التعديل الفردي) يُكتب عليها وحدها: إن تغيّر رقمها
+  -- بين فتح الشاشة والحفظ رُفض، فلا يقع النص على وحدةٍ أخرى.
+  select min((x->>'sequence')::int) into v_bad
+  from jsonb_array_elements(p_rows) x
+  where x->>'id' is not null
+    and not exists (
+      select 1 from public.content_units u
+      where u.id = (x->>'id')::uuid and u.program_id = p_program_id and u.deleted_at is null
+        and u.sequence = (x->>'sequence')::int
+    );
+  if v_bad is not null then
+    raise exception 'لم يُكتب شيء: تغيّر رقم الوحدة % منذ فتحت الصفحة — أعد فتحها', v_bad using errcode = '22023';
   end if;
 
   -- الحدود برسالةٍ تحمل رقم الوحدة. والقيود على الجدول باقيةٌ حارساً أخيراً.
@@ -142,11 +158,16 @@ begin
   set full_text   = nullif(btrim(r.full_text), ''),
       attribution = nullif(btrim(r.attribution), ''),
       label       = case when p_set_label then nullif(btrim(r.label), '') else u.label end
-  from jsonb_to_recordset(p_rows) as r(sequence int, full_text text, attribution text, label text)
+  from jsonb_to_recordset(p_rows) as r(sequence int, id uuid, full_text text, attribution text, label text)
   where u.program_id = p_program_id
     and u.deleted_at is null
-    and u.sequence = r.sequence;
+    and u.sequence = r.sequence
+    and (r.id is null or u.id = r.id);
   get diagnostics v_count = row_count;
+  -- كلها أو لا شيء حقاً: وحدةٌ حُذفت بين الفحص والكتابة تُلغي الكتابة كلها.
+  if v_count <> jsonb_array_length(p_rows) then
+    raise exception 'لم يُكتب شيء: تغيّرت وحدات المادة أثناء الكتابة — أعد المحاولة' using errcode = '40001';
+  end if;
 
   if v_single then
     select jsonb_build_object('sequence', u.sequence, 'full_text', u.full_text,

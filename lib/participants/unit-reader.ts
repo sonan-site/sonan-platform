@@ -34,10 +34,17 @@ export function readerSequences(parts: readonly ReaderPart[]): number[] {
 /** «الحديث ٣ من الأربعون في الإيمان» — بالصيغ القائمة. */
 export const readerTitle = (material: Material, sequence: number): string => unitText(material, sequence);
 
+/** يُجلب ما بعد النافذة حين يقترب الموضع من آخر المجلوب بهذا العدد. */
+export const LOOKAHEAD = 3;
+
 /**
- * ما يُجلب عند بلوغ موضع: النافذة من الموضع فصاعداً، بلا ما جُلب قبلُ.
- * فارغ = لا جلب.
+ * ما يُجلب عند بلوغ موضع: لا شيء ما دامت الوحدات القريبة مجلوبة، وإلا نافذةٌ كاملة
+ * من أول ناقص — فالتنقّل خطوةً خطوة لا يُرسل نداءً لكل خطوة. فارغ = لا جلب.
  */
 export function missingWindow(sequences: readonly number[], index: number, have: ReadonlySet<number>): number[] {
-  return sequences.slice(Math.max(0, index), Math.max(0, index) + UNIT_WINDOW).filter((s) => !have.has(s));
+  const at = Math.max(0, index);
+  const gap = sequences.slice(at, at + LOOKAHEAD).findIndex((s) => !have.has(s));
+  if (gap < 0) return [];
+  const start = at + gap;
+  return sequences.slice(start, start + UNIT_WINDOW).filter((s) => !have.has(s));
 }

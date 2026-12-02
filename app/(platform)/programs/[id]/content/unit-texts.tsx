@@ -11,12 +11,16 @@ import { unitText, type Material } from "@/lib/programs/material";
 import {
   LABEL_HEADER,
   LIMITS,
+  MAX_PAYLOAD_BYTES,
   UNIT_TEXT_HEADERS,
+  fieldsCleared,
   labelsReplaced,
   parseUnitTexts,
+  payloadBytes,
+  type UnitTextRow,
   type UnitTextsImport,
 } from "@/lib/programs/unit-texts-import";
-import { setUnitTexts, updateUnitText, writtenLabels } from "./actions";
+import { setUnitTexts, updateUnitText, writtenUnits } from "./actions";
 import styles from "./content.module.css";
 
 const PREVIEW_ROWS = 3;
@@ -27,42 +31,69 @@ const clip = (text: string | null, size = 90) =>
  * بطاقة «النص الكامل والنسبة» (`adr/0067`): ملفٌّ يُقرأ في المتصفح ولا يُرفع،
  * ومعاينةٌ قبل الكتابة، ثم نداءٌ واحد — كله أو لا شيء.
  */
+type Impact = { labels: number; texts: number; attributions: number } | "unchecked";
+
 export function UnitTextsImportCard({ programId, material }: { programId: string; material: Material }) {
   const [parsed, setParsed] = useState<UnitTextsImport | null>(null);
-  const [replaced, setReplaced] = useState(0);
+  const [impact, setImpact] = useState<Impact | null>(null);
   const [reading, setReading] = useState(false);
   // الملف المقروء لحظة الإرسال — لا يُرسَل الملف نفسه، بل صفوفه.
   const ready = useRef<Extract<UnitTextsImport, { ok: true }> | null>(null);
+  // كل اختيارٍ يأخذ رقماً، ونتيجةُ قراءةٍ سبقها اختيارٌ أحدث تُهمل — فلا يُكتب ملفٌّ غير المعروض.
+  const generation = useRef(0);
 
   const [state, action, pending] = useActionState(async (_prev: FormState): Promise<FormState> => {
     const rows = ready.current;
     if (!rows) return { error: "اختر ملفاً سليماً أولاً." };
-    const result = await setUnitTexts(programId, rows.rows, rows.setLabel);
+    let result: FormState;
+    try {
+      result = await setUnitTexts(programId, rows.rows, rows.setLabel);
+    } catch {
+      return { error: "تعذّر الاتصال — لم يُكتب شيء. تحقّق من الشبكة وأعد." };
+    }
     if (!result.error) {
       ready.current = null;
       setParsed(null);
+      setImpact(null);
     }
     return result;
   }, EMPTY_FORM_STATE);
 
   async function read(file: File) {
+    const mine = ++generation.current;
     ready.current = null;
     setParsed(null);
-    setReplaced(0);
+    setImpact(null);
     setReading(true);
+    let result: UnitTextsImport;
+    let found: Impact | null = null;
     try {
-      const result = parseUnitTexts(await readTableFile(file), material);
-      if (result.ok && result.setLabel) {
-        const written = await writtenLabels(programId);
-        setReplaced(written ? labelsReplaced(result.rows, new Map(written)) : 0);
+      result = parseUnitTexts(await readTableFile(file), material);
+      if (result.ok && payloadBytes(result.rows) > MAX_PAYLOAD_BYTES) {
+        result = {
+          ok: false,
+          total: 1,
+          errors: ["الملف أكبر من أن يُكتب في مرةٍ واحدة. قسّمه ملفين بالأقسام، واكتب كلاً منهما وحده."],
+        };
       }
-      if (result.ok) ready.current = result;
-      setParsed(result);
+      if (result.ok) {
+        const written = await writtenUnits(programId);
+        found = written
+          ? {
+              labels: result.setLabel ? labelsReplaced(result.rows, new Map(written.labels)) : 0,
+              texts: fieldsCleared(result.rows, "full_text", new Set(written.texts)),
+              attributions: fieldsCleared(result.rows, "attribution", new Set(written.attributions)),
+            }
+          : "unchecked";
+      }
     } catch {
-      setParsed({ ok: false, errors: [READ_FILE_ERROR], total: 1 });
-    } finally {
-      setReading(false);
+      result = { ok: false, errors: [READ_FILE_ERROR], total: 1 };
     }
+    if (mine !== generation.current) return;
+    if (result.ok) ready.current = result;
+    setParsed(result);
+    setImpact(found);
+    setReading(false);
   }
 
   return (
@@ -119,11 +150,21 @@ export function UnitTextsImportCard({ programId, material }: { programId: string
               </li>
             ))}
           </ul>
-          {parsed.setLabel ? (
-            <p className={styles.samplesTitle}>ويُكتب «أول الكلمات» لـ{formatNumber(parsed.rows.length)} وحدة من عموده.</p>
-          ) : null}
-          {replaced > 0 ? (
-            <p className={styles.warn}>سيُستبدل أول الكلمات المكتوب في {formatNumber(replaced)} وحدة.</p>
+          {parsed.setLabel ? <p className={styles.samplesTitle}>{labelLine(parsed.rows)}</p> : null}
+          {impact === "unchecked" ? (
+            <p className={styles.warn}>تعذّر فحص ما سيُستبدل في المادة — ما في الملف يغلب ما كُتب.</p>
+          ) : impact ? (
+            <>
+              {impact.labels > 0 ? (
+                <p className={styles.warn}>سيُستبدل أول الكلمات المكتوب أو يُفرغ في {formatNumber(impact.labels)} وحدة.</p>
+              ) : null}
+              {impact.texts > 0 ? (
+                <p className={styles.warn}>سيُفرغ النص الكامل المكتوب في {formatNumber(impact.texts)} وحدة — خاناتها فارغة في الملف.</p>
+              ) : null}
+              {impact.attributions > 0 ? (
+                <p className={styles.warn}>ستُفرغ النسبة المكتوبة في {formatNumber(impact.attributions)} وحدة — خاناتها فارغة في الملف.</p>
+              ) : null}
+            </>
           ) : null}
         </div>
       ) : null}
@@ -135,6 +176,16 @@ export function UnitTextsImportCard({ programId, material }: { programId: string
       </FormActions>
       <Messages state={state} />
     </StepForm>
+  );
+}
+
+/** «ويُكتب أول الكلمات لـN وحدة، ويُفرغ في M» — المعبّأ يُكتب والفارغ يُفرغ. */
+function labelLine(rows: UnitTextRow[]): string {
+  const filled = rows.filter((r) => r.label).length;
+  const empty = rows.length - filled;
+  return (
+    `ويُكتب «أول الكلمات» لـ${formatNumber(filled)} وحدة من عموده` +
+    (empty > 0 ? `، ويُفرغ في ${formatNumber(empty)} خانتها فارغة.` : ".")
   );
 }
 

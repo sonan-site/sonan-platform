@@ -1,9 +1,16 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { createContext, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { formatNumber } from "@/lib/format";
-import { missingWindow, readerSequences, readerTitle, type ReaderPart, type UnitTextPayload } from "@/lib/participants/unit-reader";
+import {
+  missingWindow,
+  readerSequences,
+  readerTitle,
+  UNIT_WINDOW,
+  type ReaderPart,
+  type UnitTextPayload,
+} from "@/lib/participants/unit-reader";
 import { countPhrase, splitVerses, type Material } from "@/lib/programs/material";
 import { loadUnitTexts } from "../actions";
 import styles from "./journey.module.css";
@@ -21,10 +28,10 @@ export function UnitMaterial({ material, children }: { material: Material; child
  * عارض نصوص الوحدات (`adr/0067`): وحدةٌ واحدة في المرة بتنقّل — رقمها وموضعها، ثم نصها
  * الكامل بخط النسخ وآياته بخط المصحف، ثم نسبتها.
  *
- * - **ظاهر:** مفتوحٌ، ونافذته الأولى جاءت مع الصفحة.
+ * - **ظاهر:** مفتوحٌ، ونافذته الأولى جاءت مع الصفحة — وإلا جُلبت عند ظهوره.
  * - **عند الطلب:** زرٌّ بعدد الوحدات، والجلب عند الضغط.
  *
- * والنطاق الطويل يُجلب نافذةً نافذة عند بلوغها (`UNIT_WINDOW`) — لا كله.
+ * والنطاق الطويل يُجلب نافذةً نافذة حين يقترب الموضع من آخر المجلوب (`missingWindow`).
  */
 export function UnitReader({
   participantId,
@@ -32,6 +39,7 @@ export function UnitReader({
   parts,
   mode,
   initial = [],
+  preloaded = false,
 }: {
   participantId: string;
   /** اسم الحقل — لعنوان المنطقة عند قارئ الشاشة. */
@@ -40,55 +48,67 @@ export function UnitReader({
   mode: "shown" | "on_demand";
   /** ما جاء مع الصفحة. */
   initial?: UnitTextPayload[];
+  /** جلبُ الصفحة لنافذة «ظاهر» الأولى نجح — فما لم يرجع منها وحدةٌ بلا نص. */
+  preloaded?: boolean;
 }) {
   const material = useContext(MaterialContext);
   const [sequences] = useState(() => readerSequences(parts));
   const [open, setOpen] = useState(mode === "shown");
   const [index, setIndex] = useState(0);
-  // المجلوب، وما طُلب فلم يرجع (وحدةٌ محذوفة) بلا نص — فلا يُعاد طلبه. و«ظاهر» طُلبت
-  // نافذته الأولى مع الصفحة.
+  // المجلوب، وما طُلب فلم يرجع (وحدةٌ محذوفة) بلا نص — فلا يُعاد طلبه.
   const [texts, setTexts] = useState<ReadonlyMap<number, UnitTextPayload>>(() => {
     const seed = new Map(initial.map((u) => [u.sequence, u]));
-    if (mode === "shown") for (const s of missingWindow(sequences, 0, new Set(seed.keys()))) seed.set(s, blank(s));
+    if (mode === "shown" && preloaded) {
+      for (const s of sequences.slice(0, UNIT_WINDOW)) if (!seed.has(s)) seed.set(s, blank(s));
+    }
     return seed;
   });
-  // للمعالجات وحدها: ما جُلب، وجلبٌ جارٍ، والموضع الأخير — فتنقّلٌ أثناء الجلب يُجلب بعده.
+  // للجلب وحده: ما جُلب، وجلبٌ جارٍ، والموضع الأخير — فتنقّلٌ أثناء الجلب يُجلب بعده.
   const have = useRef<Set<number>>(new Set(texts.keys()));
   const inflight = useRef(false);
   const at = useRef(0);
   const [error, setError] = useState<string | null>(null);
 
-  if (!material || sequences.length === 0) return null;
-  const total = sequences.length;
-
-  async function ensure(): Promise<void> {
-    const missing = missingWindow(sequences, at.current, have.current);
-    if (missing.length === 0 || inflight.current) return;
+  const ensure = useCallback(async () => {
+    if (inflight.current) return;
     inflight.current = true;
-    setError(null);
-    let result: Awaited<ReturnType<typeof loadUnitTexts>>;
     try {
-      result = await loadUnitTexts(participantId, missing);
-    } catch {
-      result = { error: "تعذّر الاتصال — تحقّق من الشبكة وأعد." };
+      for (;;) {
+        // الموضع يُقرأ في كل دورة: تنقّلٌ أثناء الجلب إلى ما لم يُجلب يُجلب بعده.
+        const missing = missingWindow(sequences, at.current, have.current);
+        if (missing.length === 0) return;
+        let result: Awaited<ReturnType<typeof loadUnitTexts>>;
+        try {
+          result = await loadUnitTexts(participantId, missing);
+        } catch {
+          result = { error: "تعذّر الاتصال — تحقّق من الشبكة وأعد." };
+        }
+        if (result.error || !result.units) {
+          setError(result.error ?? "تعذّر جلب النصوص.");
+          return;
+        }
+        setError(null);
+        const got = result.units;
+        for (const s of missing) have.current.add(s);
+        setTexts((prev) => {
+          const next = new Map(prev);
+          for (const s of missing) if (!next.has(s)) next.set(s, blank(s));
+          for (const u of got) next.set(u.sequence, u);
+          return next;
+        });
+      }
     } finally {
       inflight.current = false;
     }
-    if (result.error || !result.units) {
-      setError(result.error ?? "تعذّر جلب النصوص.");
-      return;
-    }
-    const got = result.units;
-    for (const s of missing) have.current.add(s);
-    setTexts((prev) => {
-      const next = new Map(prev);
-      for (const s of missing) if (!next.has(s)) next.set(s, blank(s));
-      for (const u of got) next.set(u.sequence, u);
-      return next;
-    });
-    // تنقّل أثناء الجلب إلى ما لم يُجلب: يُجلب الآن.
-    return ensure();
-  }
+  }, [participantId, sequences]);
+
+  // يُجلب ما ينقص حين يظهر العارض: «عند الطلب» بعد الضغط، و«ظاهر» تعذّر جلبُ صفحته.
+  useEffect(() => {
+    if (open) void ensure();
+  }, [open, ensure]);
+
+  if (!material || sequences.length === 0) return null;
+  const total = sequences.length;
 
   const go = (to: number) => {
     if (to < 0 || to >= total) return;
@@ -111,14 +131,7 @@ export function UnitReader({
 
   if (!open) {
     return (
-      <button
-        type="button"
-        className={styles.readerOpen}
-        onClick={() => {
-          setOpen(true);
-          void ensure();
-        }}
-      >
+      <button type="button" className={styles.readerOpen} onClick={() => setOpen(true)}>
         اعرض النصوص ({countPhrase(material, total)})
       </button>
     );
@@ -142,7 +155,7 @@ export function UnitReader({
       {waiting && error ? (
         <p role="alert" className={styles.readerError}>
           {error}{" "}
-          <button type="button" className={styles.readerRetry} onClick={() => void ensure()}>
+          <button type="button" className={styles.readerStep} onClick={() => void ensure()}>
             أعد المحاولة
           </button>
         </p>
@@ -177,7 +190,8 @@ export function UnitReader({
           <button
             type="button"
             className={styles.readerStep}
-            disabled={index === 0}
+            // aria-disabled لا disabled: الزرّ المعطَّل يُسقط التركيز فتتوقّف الأسهم عند الطرف.
+            aria-disabled={index === 0}
             title={index === 0 ? "هذه أول وحدة في النطاق" : undefined}
             onClick={() => go(index - 1)}
           >
@@ -186,7 +200,7 @@ export function UnitReader({
           <button
             type="button"
             className={styles.readerStep}
-            disabled={index === total - 1}
+            aria-disabled={index === total - 1}
             title={index === total - 1 ? "هذه آخر وحدة في النطاق" : undefined}
             onClick={() => go(index + 1)}
           >
@@ -195,5 +209,19 @@ export function UnitReader({
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * يومٌ قادم في «الخطة» يُطوى ويُفتح — وما فيه (ومنه العارض) لا يُبنى حتى يُفتح، فالأيام
+ * المطويّة لا تجلب شيئاً. وعارض «ظاهر» يجلب نصوصه بفتح اليوم نفسه.
+ */
+export function LazyDay({ className, summary, children }: { className?: string; summary: ReactNode; children: ReactNode }) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <details className={className} onToggle={(e) => setOpened(e.currentTarget.open)}>
+      {summary}
+      {opened ? children : null}
+    </details>
   );
 }

@@ -133,7 +133,7 @@ export default async function JourneyDayPage({
   const shown = resolveDay(state, requested);
 
   const week = weekRange(state.today);
-  const [tasksResult, rangesResult, sectionsResult, archiveResult, recordResult, examsResult, calendarResult, bookableResult] = await Promise.all([
+  const [tasksResult, rangesResult, sectionsResult, archiveResult, recordResult, examsResult, calendarResult, bookableResult, displayResult] = await Promise.all([
     db.rpc("fn_day_tasks", { p_participant_id: participantId, p_day: shown }),
     db
       .from("track_content_ranges")
@@ -164,6 +164,8 @@ export default async function JourneyDayPage({
     db.rpc("fn_my_calendar", { p_participant_id: participantId, p_from: week.from, p_to: week.to }),
     // المواعيد القابلة للحجز (adr/0065) — بطاقةٌ إليها، وتعذّرها يُخفيها وحدها.
     db.rpc("fn_my_bookable", { p_participant_id: participantId }),
+    // حقولٌ تعرض نصوص وحداتها (`adr/0067`) — والتعذّر يُخفي النصوص وحدها ولا يُسقط اليوم.
+    db.from("task_fields").select("id, text_display").eq("program_id", program.id).neq("text_display", "hidden"),
   ]);
 
   // **لا استعلام يبتلع خطأه.** نصيبٌ فارغ يجعل كل نطاقٍ «بعد آخر نصيب المسار».
@@ -201,12 +203,8 @@ export default async function JourneyDayPage({
 
   // نص الوحدات (`adr/0067`): إعداد عرض كل حقل، ومقاطعه بالأرقام المتّصلة.
   const parts = spans.map((ps) => ps.flatMap((p) => (p.from !== null && p.to !== null ? [{ from: p.from, to: p.to }] : [])));
-  const fieldIds = rawTasks.map((t) => t.task_field_id);
-  const displayResult =
-    fieldIds.length > 0 ? await db.from("task_fields").select("id, text_display").in("id", fieldIds) : null;
-  // النص ميزةٌ ثانوية: تعذّر الإعداد يُخفيه ولا يُسقط اليوم.
   const display = new Map<string, UnitTextDisplay>(
-    displayResult?.error ? [] : (displayResult?.data ?? []).map((f) => [f.id, f.text_display]),
+    displayResult.error ? [] : (displayResult.data ?? []).map((f) => [f.id, f.text_display]),
   );
   const displayOf = (i: number): UnitTextDisplay =>
     (parts[i] ?? []).length > 0 ? (display.get(rawTasks[i]!.task_field_id) ?? "hidden") : "hidden";
@@ -214,21 +212,25 @@ export default async function JourneyDayPage({
   // أوائل الوحدات («إنما الأعمال بالنيات…») لطرفَي كل مقطع — المكتوبة، وإلا المشتقّة من النص
   // الكامل. ونافذةٌ أولى من نصوص الحقل «الظاهر» تُجلب معها، وما بعدها عند بلوغه.
   const needed = new Set<number>();
+  const preload = new Set<number>();
   rawTasks.forEach((_, i) => {
     for (const p of parts[i] ?? []) {
       needed.add(p.from);
       needed.add(p.to);
     }
-    if (displayOf(i) === "shown") for (const seq of readerSequences(parts[i] ?? []).slice(0, UNIT_WINDOW)) needed.add(seq);
+    if (displayOf(i) === "shown") for (const seq of readerSequences(parts[i] ?? []).slice(0, UNIT_WINDOW)) preload.add(seq);
   });
   const units = new Map<number, UnitTextPayload>();
-  if (needed.size > 0) {
-    const { data } = await db
+  // تعذّر الجلب لا يُعرض «لا نص لهذه الوحدة»: العارض يجلب بنفسه ويقول الخطأ إن تكرّر.
+  let preloaded = false;
+  if (needed.size > 0 || preload.size > 0) {
+    const { data, error } = await db
       .from("content_units")
       .select("sequence, label, full_text, attribution")
       .eq("program_id", program.id)
-      .in("sequence", [...needed])
+      .in("sequence", [...needed, ...preload])
       .is("deleted_at", null);
+    preloaded = !error;
     for (const unit of data ?? []) units.set(unit.sequence, toUnitText(unit));
   }
   const openingOf = (seq: number | null) => (seq === null ? null : (units.get(seq)?.opening ?? null));
@@ -301,8 +303,9 @@ export default async function JourneyDayPage({
       markable={canMark(state, shown, clock)}
       tasks={tasks}
       material={material}
-      // النافذة الأولى من نصوص «الظاهر» — مع الصفحة لا بعدها.
-      unitTexts={[...units.values()]}
+      // النافذة الأولى من نصوص «الظاهر» — مع الصفحة لا بعدها. وأوائل الأطراف صيغت أعلاه.
+      unitTexts={[...units.values()].filter((u) => preload.has(u.sequence))}
+      unitsPreloaded={preloaded}
       archive={archive}
       priorDays={priorDays}
       // الاختبار ميزةٌ ثانوية في يوم الحفظ: تعذّرها يُخفي بطاقتها ولا يُسقط الرحلة.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "@/lib/plans/import";
 import { withStarts, type Material } from "./material";
-import { labelsReplaced, parseUnitTexts, resolveSection } from "./unit-texts-import";
+import { fieldsCleared, labelsReplaced, parseUnitTexts, payloadBytes, resolveSection } from "./unit-texts-import";
 
 /** مادة المسابقة كما في الحي: «الأربعون في …»، والملف يكتب «الإيمان». */
 const material: Material = {
@@ -167,5 +167,23 @@ describe("عمود «أول الكلمات»", () => {
       { sequence: 5, full_text: "بلا عمود", attribution: null },
     ];
     expect(labelsReplaced(rows, current)).toBe(2);
+  });
+});
+
+describe("ما سيُفرغ", () => {
+  it("يعدّ الخانة الفارغة على وحدةٍ لها قيمة وحدها", () => {
+    const rows = [
+      { sequence: 1, full_text: null, attribution: "عمر" },
+      { sequence: 2, full_text: "نص", attribution: null },
+      { sequence: 3, full_text: null, attribution: null },
+    ];
+    expect(fieldsCleared(rows, "full_text", new Set([1, 2]))).toBe(1);
+    expect(fieldsCleared(rows, "attribution", new Set([1, 2, 3]))).toBe(2);
+  });
+
+  it("الحجم بالبايت كما يُرسل — العربي حرفان", () => {
+    expect(payloadBytes([{ sequence: 1, full_text: "نص", attribution: null }])).toBe(
+      JSON.stringify([{ sequence: 1, full_text: "", attribution: null }]).length + 4,
+    );
   });
 });

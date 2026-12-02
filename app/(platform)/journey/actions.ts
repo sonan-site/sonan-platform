@@ -120,6 +120,7 @@ export async function loadUnitTexts(
     .safeParse({ participantId, sequences });
   if (!parsed.success) return { error: "طلب غير صالح." };
 
+  // الجلسة كاملةً كالصفحة نفسها، فالموقوف لا يقرأ. والنداء قليل: نافذةٌ كاملة كل مرة.
   const session = await getSession();
   if (session.status !== "active") return { error: "سجّل الدخول لترى النصوص." };
   const db = await createClient();

@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "@/lib/validation/z";
 import { EMPTY_FORM_STATE, toFieldErrors, type FormState } from "@/lib/auth/form-state";
 import { createClient } from "@/lib/db/server";
-import { nowIso } from "@/lib/format";
+import { formatNumber, nowIso } from "@/lib/format";
 import { userMessage } from "@/lib/db/messages";
 import { authorizeRequest } from "@/lib/permissions/server";
 import { parseSectionLines } from "@/lib/programs/material";
+import { LIMITS as UNIT_TEXT_LIMITS } from "@/lib/programs/unit-texts-import";
 
 /**
  * إعداد المادة والحقول والقوالب — كله إعداد برنامج، فصلاحيته `programs.write`
@@ -880,11 +881,13 @@ export async function removeTemplateField(
 
 // ── نص الوحدة الكامل ونسبتها — adr/0067 ──
 
+// التشذيب هنا لا في القاعدة وحدها: `btrim` يزيل المسافة العادية وحدها، فسطرٌ جديد أو
+// مسافةٌ غير منكسرة وحدها تمرّ قيدَها نصّاً «غير فارغ».
 const unitTextRowSchema = z.object({
   sequence: z.number().int().min(1),
-  full_text: z.string().max(40000).nullable(),
-  attribution: z.string().max(800).nullable(),
-  label: z.string().max(2000).nullable().optional(),
+  full_text: z.string().trim().max(40000).nullable(),
+  attribution: z.string().trim().max(800).nullable(),
+  label: z.string().trim().max(2000).nullable().optional(),
 });
 const unitTextsSchema = z.object({
   programId: z.uuid(),
@@ -918,27 +921,54 @@ export async function setUnitTexts(
   return { notice: `كُتبت نصوص ${data ?? parsed.data.rows.length} وحدة.` };
 }
 
+/** صفحة القراءة القصوى في PostgREST (`max_rows`) — ما بعدها يُجلب صفحةً صفحة. */
+const PAGE = 1000;
+
 /**
- * أول الكلمات المكتوب في المادة — لتنبيه المعاينة بما سيُستبدل قبل الكتابة.
- * المكتوب وحده لا الوحدات كلها: المادة قد تبلغ آلافاً وأكثرها بلا أول كلمات.
+ * ما كُتب في المادة — لتنبيه المعاينة بما سيُستبدل أو يُفرغ قبل الكتابة: أول الكلمات
+ * بنصّه، وأرقام الوحدات التي لها نص كامل أو نسبة (بلا النصوص نفسها). والمكتوب وحده
+ * لا الوحدات كلها. وفارغ = تعذّر، فتقول المعاينة إنها لم تفحص.
  */
-export async function writtenLabels(programId: string): Promise<[number, string][] | null> {
+export async function writtenUnits(
+  programId: string,
+): Promise<{ labels: [number, string][]; texts: number[]; attributions: number[] } | null> {
   if (!z.uuid().safeParse(programId).success) return null;
   if (await guard(programId)) return null;
   const db = await createClient();
-  const { data, error } = await db
-    .from("content_units")
-    .select("sequence, label")
-    .eq("program_id", programId)
-    .is("deleted_at", null)
-    .not("label", "is", null)
-    .order("sequence")
-    .limit(100000);
-  if (error) return null;
-  return (data ?? []).map((u) => [u.sequence, u.label ?? ""]);
+  const pages = async <T,>(column: "label" | "full_text" | "attribution", select: string) => {
+    const out: T[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await db
+        .from("content_units")
+        .select(select)
+        .eq("program_id", programId)
+        .is("deleted_at", null)
+        .not(column, "is", null)
+        .order("sequence")
+        .range(from, from + PAGE - 1);
+      if (error) return null;
+      out.push(...((data ?? []) as T[]));
+      if ((data ?? []).length < PAGE) return out;
+    }
+  };
+  const [labels, texts, attributions] = await Promise.all([
+    pages<{ sequence: number; label: string | null }>("label", "sequence, label"),
+    pages<{ sequence: number }>("full_text", "sequence"),
+    pages<{ sequence: number }>("attribution", "sequence"),
+  ]);
+  if (!labels || !texts || !attributions) return null;
+  return {
+    labels: labels.map((u) => [u.sequence, u.label ?? ""]),
+    texts: texts.map((u) => u.sequence),
+    attributions: attributions.map((u) => u.sequence),
+  };
 }
 
-/** تعديل وحدةٍ واحدة من جدول الوحدات — بالدالة نفسها، فالكتابة والتدقيق طريقٌ واحد. */
+/**
+ * تعديل وحدةٍ واحدة من جدول الوحدات — بالدالة نفسها، فالكتابة والتدقيق طريقٌ واحد.
+ * ويُرسل معرّفها مع رقمها: إن تغيّر رقمها منذ فُتحت الشاشة رفضت الدالة، فلا يقع
+ * النص على وحدةٍ أخرى.
+ */
 export async function updateUnitText(
   unitId: string,
   programId: string,
@@ -947,6 +977,15 @@ export async function updateUnitText(
 ): Promise<FormState> {
   const g = await guarded(programId, unitId);
   if ("denied" in g) return g.denied;
+  const input = z.object({ fullText: z.string().trim(), attribution: z.string().trim() }).safeParse({ fullText, attribution });
+  if (!input.success) return { error: "طلب غير صالح." };
+  // بنقاط يونيكود كما تعدّها القاعدة — والطويل يُرفض برسالته، لا يُقصّ بصمت.
+  if ([...input.data.fullText].length > UNIT_TEXT_LIMITS.fullText) {
+    return { error: `النص الكامل أطول من ${formatNumber(UNIT_TEXT_LIMITS.fullText)} حرف.` };
+  }
+  if ([...input.data.attribution].length > UNIT_TEXT_LIMITS.attribution) {
+    return { error: `النسبة أطول من ${formatNumber(UNIT_TEXT_LIMITS.attribution)} حرف.` };
+  }
   const { data: unit } = await g.db
     .from("content_units")
     .select("sequence")
@@ -958,7 +997,9 @@ export async function updateUnitText(
 
   const { error } = await g.db.rpc("fn_set_unit_texts", {
     p_program_id: programId,
-    p_rows: [{ sequence: unit.sequence, full_text: fullText.slice(0, 40000), attribution: attribution.slice(0, 800) }],
+    p_rows: [
+      { sequence: unit.sequence, id: unitId, full_text: input.data.fullText, attribution: input.data.attribution },
+    ],
     p_set_label: false,
   });
   if (error) return { error: materialMessage(error, "تعذّر حفظ نص الوحدة.") };

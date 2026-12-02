@@ -117,6 +117,9 @@ export function MaterialStep({
       header: "النص الكامل والنسبة",
       render: (u) => (
         <UnitTextEditor
+          // المحرر يبدأ من قيمة الخادم: بعد استيرادٍ أو حفظٍ يُبنى من جديد بالقيمة الجديدة،
+          // فلا يحفظ ما بقي فيه من قبلُ فيمحو المكتوب.
+          key={`${u.id}:${u.fullText ?? ""}:${u.attribution ?? ""}`}
           programId={programId}
           unitId={u.id}
           sequence={u.sequence}
