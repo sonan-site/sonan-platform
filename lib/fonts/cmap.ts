@@ -24,7 +24,7 @@ function woff2Tables(buf: Buffer): Map<string, Buffer> {
   const base128 = () => {
     let v = 0;
     for (let i = 0; i < 5; i++) {
-      const b = buf[p++];
+      const b = buf.readUInt8(p++);
       v = v * 128 + (b & 0x7f);
       if (!(b & 0x80)) return v;
     }
@@ -32,12 +32,12 @@ function woff2Tables(buf: Buffer): Map<string, Buffer> {
   };
   const entries: { tag: string; length: number }[] = [];
   for (let i = 0; i < numTables; i++) {
-    const flags = buf[p++];
+    const flags = buf.readUInt8(p++);
     let tag: string;
     if ((flags & 0x3f) === 63) {
       tag = buf.toString("latin1", p, p + 4);
       p += 4;
-    } else tag = WOFF2_TAGS[flags & 0x3f];
+    } else tag = WOFF2_TAGS[flags & 0x3f] ?? "";
     const version = (flags >> 6) & 3;
     const original = base128();
     const glyfOrLoca = tag === "glyf" || tag === "loca";

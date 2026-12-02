@@ -899,8 +899,10 @@ export type Database = {
       }
       content_units: {
         Row: {
+          attribution: string | null
           created_at: string
           deleted_at: string | null
+          full_text: string | null
           id: string
           label: string | null
           program_id: string
@@ -910,8 +912,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attribution?: string | null
           created_at?: string
           deleted_at?: string | null
+          full_text?: string | null
           id?: string
           label?: string | null
           program_id: string
@@ -920,8 +924,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          attribution?: string | null
           created_at?: string
           deleted_at?: string | null
+          full_text?: string | null
           id?: string
           label?: string | null
           program_id?: string
@@ -3405,6 +3411,7 @@ export type Database = {
           label: string
           program_id: string
           sort_order: number
+          text_display: Database["public"]["Enums"]["unit_text_display"]
           updated_at: string
         }
         ComputedFields: never
@@ -3422,6 +3429,7 @@ export type Database = {
           label: string
           program_id: string
           sort_order?: number
+          text_display?: Database["public"]["Enums"]["unit_text_display"]
           updated_at?: string
         }
         Update: {
@@ -3438,6 +3446,7 @@ export type Database = {
           label?: string
           program_id?: string
           sort_order?: number
+          text_display?: Database["public"]["Enums"]["unit_text_display"]
           updated_at?: string
         }
         Relationships: [
@@ -5378,6 +5387,10 @@ export type Database = {
         Args: { p_labels: string[]; p_program_id: string; p_start: number }
         Returns: number
       }
+      fn_set_unit_texts: {
+        Args: { p_program_id: string; p_rows: Json; p_set_label?: boolean }
+        Returns: number
+      }
       fn_set_voice_status: {
         Args: { p_id: string; p_status: string }
         Returns: undefined
@@ -5703,6 +5716,7 @@ export type Database = {
       question_usage: "remote" | "oral" | "both"
       request_status: "pending" | "approved" | "rejected"
       session_status: "scheduled" | "in_progress" | "closed"
+      unit_text_display: "shown" | "on_demand" | "hidden"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -5871,6 +5885,7 @@ export const Constants = {
       question_usage: ["remote", "oral", "both"],
       request_status: ["pending", "approved", "rejected"],
       session_status: ["scheduled", "in_progress", "closed"],
+      unit_text_display: ["shown", "on_demand", "hidden"],
     },
   },
 } as const
