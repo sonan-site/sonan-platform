@@ -17,8 +17,11 @@ import { now, nowIso } from "../../lib/format/index.ts";
 const SITE = process.env.HEALTH_SITE ?? "https://www.sonan.site";
 const PROGRAM_SLUG = "sunan-competition-1448";
 
-/** نهاية نافذة التسجيل (آخر ١٨ جمادى الآخرة ١٤٤٨ بتوقيت الرياض). بعدها لا يُطلب زرّ التسجيل. */
-const REGISTRATION_UNTIL = new Date("2026-11-28T20:59:59.999Z");
+/**
+ * نهاية نافذة التسجيل (آخر ٦ شعبان ١٤٤٨ = ١٤ يناير ٢٠٢٧ بتوقيت الرياض). بعدها لا يُطلب زرّ التسجيل.
+ * مُدّد من ٢٨ نوفمبر ٢٠٢٦ (١٨ جمادى الآخرة) بقرار الراعي في ٢ ديسمبر ٢٠٢٦ — `adr/0044` (ملحق).
+ */
+const REGISTRATION_UNTIL = new Date("2027-01-14T20:59:59.999Z");
 
 const SLOW_MS = 8000;
 const TIMEOUT_MS = 20000;
