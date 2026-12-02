@@ -55,6 +55,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   track_created: "إنشاء مسار",
   track_archived: "أرشفة مسار",
   content_units_added: "إدخال مادة",
+  unit_texts_set: "كتابة نصوص الوحدات",
   plan_days_built: "بناء أيام خطة",
   plan_days_cleared: "مسح أيام خطة",
   engine_setting_changed: "تعديل إعداد التقويم والتقدّم",

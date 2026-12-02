@@ -10,7 +10,7 @@ import { Modal } from "@/components/shared/modal";
 import { Card, Cards, ChipButton, Messages, Muted, Step, StepForm } from "@/components/shared/steps";
 import { EMPTY_FORM_STATE } from "@/lib/auth/form-state";
 import { formatNumber } from "@/lib/format";
-import { GENERIC_FORMS, samples, sectionsTotal, unitText, type Material } from "@/lib/programs/material";
+import { GENERIC_FORMS, samples, sectionsTotal, unitOpening, unitText, type Material } from "@/lib/programs/material";
 import {
   addContentUnits,
   addMaterialSections,
@@ -24,8 +24,17 @@ import {
   updateContentUnitLabel,
 } from "./actions";
 import styles from "./content.module.css";
+import { UnitTextEditor, UnitTextsImportCard } from "./unit-texts";
 
-export type UnitRow = { id: string; sequence: number; label: string | null; sectioned: boolean };
+export type UnitRow = {
+  id: string;
+  sequence: number;
+  label: string | null;
+  /** النص الكامل والنسبة (`adr/0067`). */
+  fullText: string | null;
+  attribution: string | null;
+  sectioned: boolean;
+};
 
 /**
  * الخطوة الأولى: المادة بأبوابها (`adr/0039`).
@@ -84,15 +93,35 @@ export function MaterialStep({
       : []),
     {
       key: "label",
-      header: sectioned ? "النصّ — اختياري" : "النصّ",
+      header: sectioned ? "أول الكلمات — اختياري" : "النصّ",
       primary: true,
+      render: (u) => {
+        // الفارغ يُعرض للمشارك مشتقّاً من النص الكامل — فيُرى هنا ولا يُحسب مكتوباً.
+        const derived = u.label?.trim() ? null : unitOpening(null, u.fullText);
+        return (
+          <>
+            <InlineText
+              label={`أول كلمات الوحدة ${u.sequence}`}
+              value={u.label ?? ""}
+              maxInlineSize="28rem"
+              allowEmpty
+              onSave={(next) => updateContentUnitLabel(u.id, programId, next)}
+            />
+            {derived ? <span className={styles.derived}>يُشتقّ: {derived}</span> : null}
+          </>
+        );
+      },
+    },
+    {
+      key: "fullText",
+      header: "النص الكامل والنسبة",
       render: (u) => (
-        <InlineText
-          label={`نصّ الوحدة ${u.sequence}`}
-          value={u.label ?? ""}
-          maxInlineSize="28rem"
-          allowEmpty
-          onSave={(next) => updateContentUnitLabel(u.id, programId, next)}
+        <UnitTextEditor
+          programId={programId}
+          unitId={u.id}
+          sequence={u.sequence}
+          fullText={u.fullText}
+          attribution={u.attribution}
         />
       ),
     },
@@ -294,11 +323,11 @@ export function MaterialStep({
         <Messages state={formsState} />
       </StepForm>
 
-      <StepForm title={sectioned ? "نصوص الوحدات — اختياري" : "إضافة وحدات"} action={unitAction} state={unitState}>
+      <StepForm title={sectioned ? "أول كلمات الوحدات — اختياري" : "إضافة وحدات"} action={unitAction} state={unitState}>
         <input type="hidden" name="programId" value={programId} />
         <Field
           id="lines"
-          label={sectioned ? "الصق النصوص — سطر لكل وحدة" : "الصق القائمة — سطر لكل عنصر"}
+          label={sectioned ? "الصق أول الكلمات — سطر لكل وحدة" : "الصق القائمة — سطر لكل عنصر"}
           required
           hint={
             sectioned
@@ -334,6 +363,8 @@ export function MaterialStep({
         </FormActions>
         <Messages state={unitState} />
       </StepForm>
+
+      {sectioned ? <UnitTextsImportCard programId={programId} material={material} /> : null}
 
       <Modal open={removing !== null} title="حذف الباب" onClose={() => setRemoving(null)}>
         <p>

@@ -444,6 +444,7 @@ const fieldPropsSchema = z
       .union([z.literal(""), z.coerce.number().int().min(1, "التكرار 1 فأكثر").max(1000)])
       .transform((v) => (v === "" ? null : v)),
     sortOrder: z.coerce.number().int().min(0).default(0),
+    textDisplay: z.enum(["shown", "on_demand", "hidden"]),
   })
   .refine((v) => !v.isBase || (v.kind === "ranged" && v.isMaterialLinked), {
     path: ["isBase"],
@@ -471,6 +472,8 @@ function readFieldProps(form: FormData) {
     countUnit: kind === "counted" ? (form.get("countUnit") ?? "") : "",
     defaultRepetition: form.get("defaultRepetition") ?? "",
     sortOrder: form.get("sortOrder") || 0,
+    // غير المرتبط بالمادة «مخفي» دائماً (`chk_task_fields_text_display`)، فإلغاء الربط يُعيده.
+    textDisplay: kind !== "counted" && form.get("isMaterialLinked") === "on" ? (form.get("textDisplay") ?? "hidden") : "hidden",
   });
 }
 
@@ -503,6 +506,7 @@ export async function addTaskField(_prev: FormState, form: FormData): Promise<Fo
     is_required: p.isRequired,
     count_unit: p.countUnit,
     default_repetition: p.defaultRepetition,
+    text_display: p.textDisplay,
   });
   if (error) return { error: fieldMessage(error, "تعذّر إضافة الواجب.") };
 
@@ -534,6 +538,7 @@ export async function updateTaskField(_prev: FormState, form: FormData): Promise
       is_required: p.isRequired,
       count_unit: p.countUnit,
       default_repetition: p.defaultRepetition,
+      text_display: p.textDisplay,
     })
     .eq("id", ids.data.id)
     .eq("program_id", ids.data.programId)
@@ -871,4 +876,92 @@ export async function removeTemplateField(
 
   contentPath(programId);
   return { notice: "أُزيل الواجب من شكل اليوم." };
+}
+
+// ── نص الوحدة الكامل ونسبتها — adr/0067 ──
+
+const unitTextRowSchema = z.object({
+  sequence: z.number().int().min(1),
+  full_text: z.string().max(40000).nullable(),
+  attribution: z.string().max(800).nullable(),
+  label: z.string().max(2000).nullable().optional(),
+});
+const unitTextsSchema = z.object({
+  programId: z.uuid(),
+  rows: z.array(unitTextRowSchema).min(1).max(10000),
+  setLabel: z.boolean(),
+});
+
+/**
+ * الملف كله في نداءٍ واحد إلى `fn_set_unit_texts`: كله أو لا شيء، والقاعدة تُعيد
+ * الفحص وتكتب سطر التدقيق. والحدود هنا واسعةٌ عمداً (الحروف المركّبة تطول في
+ * UTF-16)، والحدّ الحقّ في القاعدة بنقاط يونيكود ورسالته برقم الوحدة.
+ */
+export async function setUnitTexts(
+  programId: string,
+  rows: { sequence: number; full_text: string | null; attribution: string | null; label?: string | null }[],
+  setLabel: boolean,
+): Promise<FormState> {
+  const parsed = unitTextsSchema.safeParse({ programId, rows, setLabel });
+  if (!parsed.success) return { error: "الملف لا يُقرأ بصيغته. أعد اختياره." };
+  const denied = await guard(parsed.data.programId);
+  if (denied) return denied;
+
+  const db = await createClient();
+  const { data, error } = await db.rpc("fn_set_unit_texts", {
+    p_program_id: parsed.data.programId,
+    p_rows: parsed.data.rows,
+    p_set_label: parsed.data.setLabel,
+  });
+  if (error) return { error: materialMessage(error, "تعذّرت كتابة النصوص.") };
+  contentPath(parsed.data.programId);
+  return { notice: `كُتبت نصوص ${data ?? parsed.data.rows.length} وحدة.` };
+}
+
+/**
+ * أول الكلمات المكتوب في المادة — لتنبيه المعاينة بما سيُستبدل قبل الكتابة.
+ * المكتوب وحده لا الوحدات كلها: المادة قد تبلغ آلافاً وأكثرها بلا أول كلمات.
+ */
+export async function writtenLabels(programId: string): Promise<[number, string][] | null> {
+  if (!z.uuid().safeParse(programId).success) return null;
+  if (await guard(programId)) return null;
+  const db = await createClient();
+  const { data, error } = await db
+    .from("content_units")
+    .select("sequence, label")
+    .eq("program_id", programId)
+    .is("deleted_at", null)
+    .not("label", "is", null)
+    .order("sequence")
+    .limit(100000);
+  if (error) return null;
+  return (data ?? []).map((u) => [u.sequence, u.label ?? ""]);
+}
+
+/** تعديل وحدةٍ واحدة من جدول الوحدات — بالدالة نفسها، فالكتابة والتدقيق طريقٌ واحد. */
+export async function updateUnitText(
+  unitId: string,
+  programId: string,
+  fullText: string,
+  attribution: string,
+): Promise<FormState> {
+  const g = await guarded(programId, unitId);
+  if ("denied" in g) return g.denied;
+  const { data: unit } = await g.db
+    .from("content_units")
+    .select("sequence")
+    .eq("id", unitId)
+    .eq("program_id", programId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!unit) return { error: "الوحدة غير موجودة." };
+
+  const { error } = await g.db.rpc("fn_set_unit_texts", {
+    p_program_id: programId,
+    p_rows: [{ sequence: unit.sequence, full_text: fullText.slice(0, 40000), attribution: attribution.slice(0, 800) }],
+    p_set_label: false,
+  });
+  if (error) return { error: materialMessage(error, "تعذّر حفظ نص الوحدة.") };
+  contentPath(programId);
+  return { notice: "حُفظ نص الوحدة." };
 }

@@ -23,7 +23,12 @@ export type PlanField = {
   countUnit: string | null;
   defaultRepetition: number | null;
   sortOrder: number;
+  /** عرض نصوص الوحدات للمشارك (`adr/0067`) — في شاشة الإعداد وحدها، والغائب «مخفي». */
+  textDisplay?: UnitTextDisplay;
 };
+
+/** إعداد العرض على الحقل المرتبط بالمادة (`adr/0067`). */
+export type UnitTextDisplay = "shown" | "on_demand" | "hidden";
 
 /** قيمة حقل في يوم — بالرقم المتّصل للنطاق الصريح (`adr/0039`). */
 export type PlanValue = {

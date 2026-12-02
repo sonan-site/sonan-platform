@@ -56,7 +56,7 @@ export default async function ContentPage({
         .maybeSingle(),
       db
         .from("content_units")
-        .select("id, sequence, label, section_id", { count: "exact" })
+        .select("id, sequence, label, full_text, attribution, section_id", { count: "exact" })
         .eq("program_id", id)
         .is("deleted_at", null)
         .order("sequence")
@@ -70,7 +70,7 @@ export default async function ContentPage({
       db
         .from("task_fields")
         .select(
-          "id, label, kind, sort_order, is_base, is_constrained, is_material_linked, is_required, count_unit, default_repetition",
+          "id, label, kind, sort_order, is_base, is_constrained, is_material_linked, is_required, count_unit, default_repetition, text_display",
         )
         .eq("program_id", id)
         .is("deleted_at", null)
@@ -169,6 +169,8 @@ export default async function ContentPage({
     id: u.id,
     sequence: u.sequence,
     label: u.label,
+    fullText: u.full_text,
+    attribution: u.attribution,
     sectioned: u.section_id !== null,
   }));
 
@@ -197,6 +199,7 @@ export default async function ContentPage({
     countUnit: f.count_unit,
     defaultRepetition: f.default_repetition,
     sortOrder: f.sort_order,
+    textDisplay: f.text_display,
   }));
 
   const templateRows: TemplateRow[] = templates.map((t) => ({

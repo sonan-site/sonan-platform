@@ -9,7 +9,7 @@ import { InlineText } from "@/components/shared/inline-edit";
 import { Card, Cards, Chip, ChipButton, Chips, Messages, Step, StepForm } from "@/components/shared/steps";
 import { EMPTY_FORM_STATE, type FormState } from "@/lib/auth/form-state";
 import { formatNumber } from "@/lib/format";
-import { repetitionText, type FieldKind, type PlanField } from "@/lib/plans/engine";
+import { repetitionText, type FieldKind, type PlanField, type UnitTextDisplay } from "@/lib/plans/engine";
 import { addTaskField, removeTaskField, renameTaskField, updateTaskField } from "./actions";
 import styles from "./content.module.css";
 
@@ -17,6 +17,13 @@ export const KIND_LABEL: Record<FieldKind, string> = {
   ranged: "تراكمي",
   explicit: "نطاق صريح",
   counted: "عددي",
+};
+
+/** إعداد العرض (`adr/0067`): كيف يرى المشارك نصوص وحدات نطاقه. */
+export const TEXT_DISPLAY_LABEL: Record<UnitTextDisplay, string> = {
+  shown: "ظاهر — النص أمامه وحدةً وحدة",
+  on_demand: "عند الطلب — يفتحه بنفسه",
+  hidden: "مخفي — النطاق وحده",
 };
 
 const KIND_HINT: Record<FieldKind, string> = {
@@ -81,6 +88,8 @@ export function FieldsStep({ programId, fields }: { programId: string; fields: P
               <Chip>{f.isRequired ? "إلزامي" : "اختياري"}</Chip>
               {f.countUnit ? <Chip>بالـ{f.countUnit}</Chip> : null}
               {f.defaultRepetition ? <Chip>يُكرَّر {repetitionText(f.defaultRepetition)}</Chip> : null}
+              {f.textDisplay === "shown" ? <Chip>النص ظاهر</Chip> : null}
+              {f.textDisplay === "on_demand" ? <Chip>النص عند الطلب</Chip> : null}
             </Chips>
             <EditField programId={programId} field={f} />
           </Card>
@@ -135,6 +144,8 @@ function PropsFields({
   hasBase: boolean;
 }) {
   const [kind, setKind] = useState<FieldKind>(field?.kind ?? "ranged");
+  const [linked, setLinked] = useState(field?.isMaterialLinked ?? true);
+  const showsText = kind !== "counted" && linked;
   const id = (name: string) => `${field?.id ?? "new"}-${name}`;
   const err = state.fieldErrors ?? {};
   return (
@@ -170,13 +181,39 @@ function PropsFields({
           defaultValue={field?.defaultRepetition ?? ""}
         />
       </Field>
+      {kind !== "counted" ? (
+        <Field
+          id={id("textDisplay")}
+          label="نص الوحدات للمشارك"
+          hint={
+            showsText
+              ? "كيف يرى المشارك النص الكامل لوحدات نطاقه في «اليوم» و«الخطة»."
+              : "للواجب المرتبط بالمادة وحده — أشّر «مرتبط بالمادة» أولاً."
+          }
+          error={err.textDisplay}
+        >
+          <Select id={id("textDisplay")} name="textDisplay" defaultValue={field?.textDisplay ?? "hidden"} disabled={!showsText}>
+            {(Object.keys(TEXT_DISPLAY_LABEL) as UnitTextDisplay[]).map((value) => (
+              <option key={value} value={value}>
+                {TEXT_DISPLAY_LABEL[value]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
       <Field id={id("sortOrder")} label="ترتيب العرض" error={err.sortOrder}>
         <Input id={id("sortOrder")} name="sortOrder" type="number" min={0} numeric defaultValue={order} />
       </Field>
       <div className={styles.checks}>
         {kind !== "counted" ? (
           <label>
-            <input type="checkbox" name="isMaterialLinked" defaultChecked={field?.isMaterialLinked ?? true} /> مرتبط بالمادة
+            <input
+              type="checkbox"
+              name="isMaterialLinked"
+              checked={linked}
+              onChange={(e) => setLinked(e.target.checked)}
+            />{" "}
+            مرتبط بالمادة
           </label>
         ) : null}
         {kind === "ranged" ? (
