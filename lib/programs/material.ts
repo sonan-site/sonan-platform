@@ -183,3 +183,64 @@ export function parseSectionLines(text: string): SectionParse {
   }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, rows };
 }
+
+// ── نص الوحدة (adr/0067) ──
+
+/** عدد كلمات أول الكلمات المشتقّ من النص الكامل. */
+export const OPENING_WORDS = 6;
+
+/** الكلمة ما فيه حرفٌ أو رقم — والرمز المنفرد (﵁ ﷺ) وعلامة الترقيم لا تُعدّ. */
+const WORD = /[ء-يٱ-ۓA-Za-z0-9٠-٩]/;
+const TRAILING = /[\s،,:؛;.!؟?«»"'(\[{﴿-]+$/;
+
+/**
+ * أول الكلمات للعرض: ما كُتب إن وُجد، وإلا أول ست كلمات من النص الكامل.
+ *
+ * **احتياطٌ لا يُخزَّن:** يُحسب عند العرض، فما كُتب يبقى محمياً بلا علامة تفرّقه،
+ * وتعديل النص الكامل يحدّثه وحده. والرمز المنفرد يبقى في موضعه ولا يُعدّ كلمة.
+ */
+export function unitOpening(label: string | null | undefined, fullText: string | null | undefined): string | null {
+  const written = label?.trim();
+  if (written) return written;
+  const text = fullText?.trim();
+  if (!text) return null;
+  const tokens = text.split(/\s+/);
+  const taken: string[] = [];
+  let words = 0;
+  for (const token of tokens) {
+    if (words === OPENING_WORDS) break;
+    taken.push(token);
+    if (WORD.test(token)) words++;
+  }
+  const opening = taken.join(" ").replace(TRAILING, "");
+  return taken.length < tokens.length ? `${opening}…` : opening;
+}
+
+export type TextPart = { text: string; verse: boolean };
+
+const OPEN = "﴿";
+const CLOSE = "﴾";
+
+/**
+ * النص قطعاً: ما بين ﴿ ﴾ آيةٌ تُرسم بخط المصحف، والقوسان نفساهما مع ما حولهما
+ * بخط النص. والقوس بلا مقابل يبقى نصاً عادياً من موضعه.
+ */
+export function splitVerses(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let plain = "";
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf(OPEN, at);
+    if (open < 0) break;
+    const close = text.indexOf(CLOSE, open + 1);
+    if (close < 0) break;
+    plain += text.slice(at, open + 1);
+    parts.push({ text: plain, verse: false });
+    plain = "";
+    if (close > open + 1) parts.push({ text: text.slice(open + 1, close), verse: true });
+    at = close;
+  }
+  plain += text.slice(at);
+  if (plain) parts.push({ text: plain, verse: false });
+  return parts;
+}

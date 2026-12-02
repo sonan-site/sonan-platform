@@ -5,6 +5,8 @@ import {
   parseSectionLines,
   rangeText,
   samples,
+  splitVerses,
+  unitOpening,
   unitText,
   withStarts,
   type Material,
@@ -120,5 +122,63 @@ describe("لصق الأبواب", () => {
     expect(parsed.ok).toBe(false);
     if (parsed.ok) return;
     expect(parsed.errors).toHaveLength(3);
+  });
+});
+
+describe("أول الكلمات (adr/0067)", () => {
+  const iman1 =
+    "عَنْ عُمَرَ بْنَ الْخَطَّابِ ﵁ قَالَ: سَمِعْتُ رَسُولَ اللهِ ﷺ يَقُولُ: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ»";
+
+  it("**المكتوب يُعاد كما هو** ولو وُجد نصٌّ كامل", () => {
+    expect(unitOpening("  إنما الأعمال بالنيات ", iman1)).toBe("إنما الأعمال بالنيات");
+  });
+
+  it("الفارغ يُشتقّ: ست كلمات، والرمز المنفرد في موضعه ولا يُعدّ", () => {
+    expect(unitOpening(null, iman1)).toBe("عَنْ عُمَرَ بْنَ الْخَطَّابِ ﵁ قَالَ: سَمِعْتُ…");
+  });
+
+  it("الترقيم يُحذف من آخره، والقصير بلا «…»", () => {
+    expect(unitOpening("", "قال: «")).toBe("قال");
+    expect(unitOpening(null, "  إنما الأعمال بالنيات.  ")).toBe("إنما الأعمال بالنيات");
+    expect(unitOpening(null, "أ ب ج د هـ و، ز")).toBe("أ ب ج د هـ و…");
+  });
+
+  it("بلا نصٍّ ولا مكتوب: لا شيء", () => {
+    expect(unitOpening(null, null)).toBeNull();
+    expect(unitOpening("  ", "   ")).toBeNull();
+  });
+});
+
+describe("الآيات بين القوسين", () => {
+  it("نصٌّ بلا أقواس قطعةٌ واحدة", () => {
+    expect(splitVerses("إنما الأعمال")).toEqual([{ text: "إنما الأعمال", verse: false }]);
+  });
+
+  it("آيةٌ واحدة: القوسان مع ما حولهما، وما بينهما آية", () => {
+    expect(splitVerses("قال تعالى: ﴿إِنَّا أَعْطَيْنَاكَ﴾ وقال")).toEqual([
+      { text: "قال تعالى: ﴿", verse: false },
+      { text: "إِنَّا أَعْطَيْنَاكَ", verse: true },
+      { text: "﴾ وقال", verse: false },
+    ]);
+  });
+
+  it("آيتان", () => {
+    const parts = splitVerses("أ ﴿ب﴾ ج ﴿د﴾");
+    expect(parts.filter((p) => p.verse).map((p) => p.text)).toEqual(["ب", "د"]);
+    expect(parts.map((p) => p.text).join("")).toBe("أ ﴿ب﴾ ج ﴿د﴾");
+  });
+
+  it("القوس بلا مقابل نصٌّ عادي من موضعه", () => {
+    expect(splitVerses("أ ﴿ب")).toEqual([{ text: "أ ﴿ب", verse: false }]);
+    expect(splitVerses("أ﴾ ب")).toEqual([{ text: "أ﴾ ب", verse: false }]);
+    expect(splitVerses("أ﴾ ﴿ب﴾").filter((p) => p.verse).map((p) => p.text)).toEqual(["ب"]);
+  });
+
+  it("نص الإيمان ٢ كما في الملف: آيةٌ واحدة ولا يضيع حرف", () => {
+    const text =
+      "فَقَالَ: «مَنْ لَمْ يَسْتَحْيِ» ثُمَّ تَلَا: ﴿ٱلَّذِينَ ءَامَنُوا۟ وَلَمْ يَلْبِسُوٓا۟ إِيمَٰنَهُم بِظُلْمٍ﴾ [الأنعام: 82]";
+    const parts = splitVerses(text);
+    expect(parts.filter((p) => p.verse)).toHaveLength(1);
+    expect(parts.map((p) => p.text).join("")).toBe(text);
   });
 });

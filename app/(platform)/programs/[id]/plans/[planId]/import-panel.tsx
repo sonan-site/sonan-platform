@@ -3,13 +3,13 @@
 import { useMemo, useState, useTransition } from "react";
 import { reportAction } from "@/components/shared/action-notice";
 import { Button, Input, Select, Textarea } from "@/components/shared/form";
+import { READ_FILE_ERROR, readTableFile } from "@/lib/csv/read-table";
 import { formatNumber } from "@/lib/format";
 import { planIssues, type PlanDraft, type PlanField, type TrackShare } from "@/lib/plans/engine";
 import {
   buildPrompt,
   mappingWarnings,
   normalizeName,
-  parseCsv,
   parseExternalPlan,
   rolesFor,
   ROLE_LABEL,
@@ -87,15 +87,7 @@ export function ImportPanel({
     setResult(null);
     setFileName(file.name);
     try {
-      let table: string[][];
-      if (/\.csv$/i.test(file.name)) {
-        table = parseCsv(await file.text());
-      } else {
-        const { readSheet } = await import("read-excel-file/browser");
-        const sheet = await readSheet(file);
-        table = sheet.map((row) => row.map((cell) => (cell === null || cell === undefined ? "" : String(cell))));
-      }
-      table = table.filter((r) => r.some((c) => c.trim() !== ""));
+      const table = await readTableFile(file);
       if (table.length === 0) {
         setFileError("الملف فارغ.");
         return;
@@ -103,7 +95,7 @@ export function ImportPanel({
       setRows(table);
       setMapping(suggestMapping(table[0]!, fields));
     } catch {
-      setFileError("تعذّرت قراءة الملف. احفظه بصيغة xlsx أو csv وأعد المحاولة.");
+      setFileError(READ_FILE_ERROR);
     }
   }
 

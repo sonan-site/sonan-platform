@@ -12,7 +12,7 @@ import { EMPTY_FORM_STATE } from "@/lib/auth/form-state";
 import { bankTemplateCsv, parseBankTable, type BankRow, type BankUsage } from "@/lib/exams/bank-import";
 import { formatNumber } from "@/lib/format";
 import { EXAM_DEFAULTS } from "@/lib/programs/exam-defaults";
-import { parseCsv } from "@/lib/plans/import";
+import { READ_FILE_ERROR, readTableFile } from "@/lib/csv/read-table";
 import {
   addCriterion,
   archiveCriterion,
@@ -592,19 +592,11 @@ function ImportBox({ programId, tracks }: { programId: string; tracks: Track[] }
     setRows(null);
     setErrors([]);
     try {
-      let table: string[][];
-      if (/\.csv$/i.test(file.name)) {
-        table = parseCsv((await file.text()).replace(/^﻿/, ""));
-      } else {
-        const { readSheet } = await import("read-excel-file/browser");
-        const sheet = await readSheet(file);
-        table = sheet.map((row) => row.map((cell) => (cell === null || cell === undefined ? "" : String(cell))));
-      }
-      const parsed = parseBankTable(table, tracks);
+      const parsed = parseBankTable(await readTableFile(file), tracks);
       if (parsed.ok) setRows(parsed.rows);
       else setErrors(parsed.errors);
     } catch {
-      setErrors(["تعذّرت قراءة الملف. احفظه بصيغة xlsx أو csv وأعد المحاولة."]);
+      setErrors([READ_FILE_ERROR]);
     }
   }
 
