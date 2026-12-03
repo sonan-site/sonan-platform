@@ -1,7 +1,17 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { formatNumber } from "@/lib/format";
 import {
   missingWindow,
@@ -107,6 +117,26 @@ export function UnitReader({
     if (open) void ensure();
   }, [open, ensure]);
 
+  // النص الطويل يُطوى على الجوال (أسطرٌ ثلاثة بالـCSS) فلا يدفع حلقة العدّ تحت الشريط السفلي.
+  // والزرّ لا يظهر إلا إذا طُوي فعلاً، ويُطوى من جديد بالانتقال إلى وحدةٍ أخرى.
+  const textId = useId();
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [expandedSeq, setExpandedSeq] = useState<number | null>(null);
+  const [clamped, setClamped] = useState(false);
+  const currentSeq = sequences[index];
+  const currentText = currentSeq === undefined ? null : (texts.get(currentSeq)?.fullText ?? null);
+  const expanded = expandedSeq !== null && expandedSeq === currentSeq;
+
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el || expanded) return;
+    const measure = () => setClamped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, currentSeq, currentText, expanded]);
+
   if (!material || sequences.length === 0) return null;
   const total = sequences.length;
 
@@ -166,17 +196,35 @@ export function UnitReader({
           <span />
         </div>
       ) : unit?.fullText ? (
-        <p className={styles.readerText} lang="ar">
-          {splitVerses(unit.fullText).map((part, i) =>
-            part.verse ? (
-              <span key={i} className={styles.verse}>
-                {part.text}
-              </span>
-            ) : (
-              part.text
-            ),
-          )}
-        </p>
+        <>
+          <p
+            ref={textRef}
+            id={textId}
+            className={`${styles.readerText} ${expanded ? "" : styles.readerFolded}`}
+            lang="ar"
+          >
+            {splitVerses(unit.fullText).map((part, i) =>
+              part.verse ? (
+                <span key={i} className={styles.verse}>
+                  {part.text}
+                </span>
+              ) : (
+                part.text
+              ),
+            )}
+          </p>
+          {expanded || clamped ? (
+            <button
+              type="button"
+              className={styles.readerMore}
+              aria-expanded={expanded}
+              aria-controls={textId}
+              onClick={() => setExpandedSeq(expanded ? null : seq)}
+            >
+              {expanded ? "اطوِ النص" : "اقرأ كاملاً"}
+            </button>
+          ) : null}
+        </>
       ) : (
         <p className={styles.readerNone}>
           {unit?.opening ? <span className={styles.readerOpening}>{unit.opening}</span> : null}

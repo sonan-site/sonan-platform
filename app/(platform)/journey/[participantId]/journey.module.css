@@ -443,6 +443,31 @@ button.step:active {
   overflow-wrap: anywhere;
 }
 
+/* على الجوال يُطوى النص الطويل ثلاثة أسطر، فتبقى حلقة العدّ فوق الشريط السفلي. */
+@media (max-width: 1023.98px) {
+  .readerFolded {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+}
+
+.readerMore {
+  align-self: flex-start;
+  min-block-size: 44px;
+  margin-block: calc(var(--space-2) * -1);
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-accent-hover);
+  background: none;
+  cursor: pointer;
+}
+
 .verse {
   font-family: var(--font-quran);
 }
