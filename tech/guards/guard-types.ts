@@ -89,6 +89,9 @@ export const guardTypes: Guard = {
     const at = firstDifference(left, right);
 
     if (at >= 0) {
+      if (process.env["CI"]) console.error(`<<<GEN
+${generated}
+GEN>>>`); // مؤقّت للتشخيص
       // **أين** يختلف لا أنه اختلف. رسالةٌ تقول «شغّل الأمر» لا تنفع في CI،
       // حيث لا يستطيع القارئ تشغيل شيء — ولا تنفع من يبحث عن السبب.
       const line = left[at] ? lineOf(committed, left[at].pos) : left.length ? lineOf(committed, left.at(-1)!.pos) : 1;
