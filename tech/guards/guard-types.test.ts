@@ -30,6 +30,11 @@ describe("guard-types: المقابلة على الرموز لا على التن
     expect(same(`type D = { "my-key": 1 }`, `type D = { my_key: 1 }`)).toBe(false);
   });
 
+  it("القوسان حول رمزٍ واحد لا يُعدّان، وحول أكثر يُعدّان", () => {
+    expect(same("type T = { options: (string)[] | null }", "type T = { options: string[] | null }")).toBe(true);
+    expect(same("type T = (A | B)[]", "type T = A | B[]")).toBe(false);
+  });
+
   it("ترويسة __InternalSupabase والنصّ المساعد بعد DatabaseWithoutInternals تُسقطان", () => {
     const withHeader = `export type Database = {
   __InternalSupabase: { PostgrestVersion: "14.17" }

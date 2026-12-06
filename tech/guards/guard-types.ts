@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { writeSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -89,9 +90,10 @@ export const guardTypes: Guard = {
     const at = firstDifference(left, right);
 
     if (at >= 0) {
-      if (process.env["CI"]) console.error(`<<<GEN
+      if (process.env["CI"]) writeSync(2, `<<<GEN
 ${generated}
-GEN>>>`); // مؤقّت للتشخيص
+GEN>>>
+`); // مؤقّت للتشخيص
       // **أين** يختلف لا أنه اختلف. رسالةٌ تقول «شغّل الأمر» لا تنفع في CI،
       // حيث لا يستطيع القارئ تشغيل شيء — ولا تنفع من يبحث عن السبب.
       const line = left[at] ? lineOf(committed, left[at].pos) : left.length ? lineOf(committed, left.at(-1)!.pos) : 1;
@@ -123,7 +125,7 @@ type Token = { text: string; pos: number };
  * يكتبان المخطط نفسه بتنسيقين: سطرٌ واحد أو أسطر، و`;` أو `,` بين الأعضاء، و`|`
  * في أول الاتحاد أو بدونه، واسم المفتاح منصوصاً أو مجرّداً. والتنسيق وصفُ أداةٍ لا
  * وصفُ قاعدة، فلا يُفشل الحارس. والماسح يُسقط المسافات والتعليقات، ونُسقط نحن الفواصل
- * و`|` الافتتاحي، ونوحّد علامات التنصيص ونجرّد المفتاح المنصوص.
+ * و`|` الافتتاحي والقوسين حول رمزٍ واحد، ونوحّد علامات التنصيص ونجرّد المفتاح المنصوص.
  *
  * ويُسقط **ترويسة `__InternalSupabase`** (نسخة PostgREST من الخادم المُستعلَم —
  * والتوليد من عنوان القاعدة لا خادم فيه يُسأل) و**النصّ المساعد المذيَّل**
@@ -161,6 +163,13 @@ export function tokens(source: string): Token[] {
     // النص بعلامتَي تنصيص مزدوجتين أياً كانت علامته في المصدر.
     const value = kind === ts.SyntaxKind.StringLiteral ? JSON.stringify(scanner.getTokenValue()) : text;
     out.push({ text: value, pos: scanner.getTokenStart() });
+  }
+  // القوسان حول رمزٍ واحد لا معنى لهما: `(string)[]` و`string[]` نوعٌ واحد.
+  for (let i = out.length - 3; i >= 0; i -= 1) {
+    if (out[i]!.text === "(" && out[i + 2]!.text === ")" && /^[\w$"]/.test(out[i + 1]!.text)) {
+      out.splice(i + 2, 1);
+      out.splice(i, 1);
+    }
   }
   // اسم المفتاح منصوصاً أو مجرّداً سواء: `"public":` و`public:` مفتاحٌ واحد.
   for (let i = 0; i < out.length - 1; i += 1) {
