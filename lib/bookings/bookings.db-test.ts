@@ -177,6 +177,8 @@ afterAll(async () => {
     await db.query(`delete from public.role_permissions where role_id = $1`, [roleId]);
     await db.query(`delete from public.roles where id = $1`, [roleId]);
   }
+  // إظهار نوعٍ يُشعِر مشاركيه (adr/0068) — والإشعار يشير إلى الحساب، فيُحذف قبله.
+  await db.query(`delete from public.notifications where recipient_id = any($1::uuid[])`, [USERS]);
   await db.query(`delete from public.profiles where user_id = any($1::uuid[])`, [USERS]);
   await db.query(`delete from auth.users where id = any($1::uuid[])`, [USERS]);
   await db?.end();

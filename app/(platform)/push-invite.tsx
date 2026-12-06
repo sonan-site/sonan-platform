@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/shared/form";
 import { enablePush, isStandalone, pushState } from "@/lib/push/client";
 import { useFloatingBar } from "./floating-bar";
+import { useFloatingClaimed } from "./floating-claim";
 import { laterStore } from "./later";
 import styles from "./install-invite.module.css";
 
@@ -23,7 +24,9 @@ export function PushInvite() {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const bar = useRef<HTMLElement | null>(null);
-  useFloatingBar(bar, shown);
+  // بطاقة المواعيد المفتوحة تتقدّمها (adr/0068).
+  const yielded = useFloatingClaimed();
+  useFloatingBar(bar, shown && !yielded);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -45,7 +48,7 @@ export function PushInvite() {
     };
   }, []);
 
-  if (!shown) return null;
+  if (!shown || yielded) return null;
 
   const enable = () => {
     setBusy(true);

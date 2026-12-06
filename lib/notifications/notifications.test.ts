@@ -46,6 +46,20 @@ describe("تعديل الإدارة لبياناته", () => {
   });
 });
 
+describe("فتح المواعيد للحجز", () => {
+  it("**اسم النوع** في النص، ووجهته صفحة مواعيده", () => {
+    const m = notificationMessage({ ...base, kind: "bookings_opened", decision: null, fields: "جلسات التسميع" });
+    expect(m.text).toBe("جلسات التسميع مفتوحة للحجز — احجز موعدك");
+    expect(m.href).toBe(`/journey/${base.participantId}/bookings`);
+  });
+
+  it("بلا اسمٍ ولا مشاركة: «المواعيد» وبلا رابط", () => {
+    const m = notificationMessage({ ...base, kind: "bookings_opened", participantId: null, fields: null });
+    expect(m.text).toBe("المواعيد مفتوحة للحجز — احجز موعدك");
+    expect(m.href).toBeNull();
+  });
+});
+
 describe("حدّ الوسم", () => {
   it("يقبل طابع القاعدة بأجزاء الثانية، ويردّ غيره", () => {
     expect(isTimestamp(base.createdAt)).toBe(true);

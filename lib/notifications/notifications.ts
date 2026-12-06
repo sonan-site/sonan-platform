@@ -6,7 +6,12 @@ import { z } from "@/lib/validation/z";
  * المسار (`fn_my_notifications`)، ولا تحمل نتيجةً — فالنتيجة تُقرأ في «رحلتي» من مصدرها.
  */
 
-export const NOTIFICATION_KINDS = ["track_change_decided", "results_published", "profile_corrected"] as const;
+export const NOTIFICATION_KINDS = [
+  "track_change_decided",
+  "results_published",
+  "profile_corrected",
+  "bookings_opened",
+] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export const isNotificationKind = (v: unknown): v is NotificationKind =>
@@ -43,6 +48,14 @@ export function notificationMessage(n: MyNotification): { text: string; href: st
     case "profile_corrected": {
       const labels = fieldLabelsFromCsv(n.fields);
       return { text: labels.length ? `عدّلت الإدارة بياناتك: ${labels.join("، ")}` : "عدّلت الإدارة بياناتك", href: "/account" };
+    }
+    // فتح نوع حجز (adr/0068): اسم النوع في `fields` (حقل `body`)، ووجهته صفحة مواعيده.
+    case "bookings_opened": {
+      const name = n.fields?.trim() || "المواعيد";
+      return {
+        text: `${name} مفتوحة للحجز — احجز موعدك`,
+        href: n.participantId ? `/journey/${n.participantId}/bookings` : null,
+      };
     }
   }
 }

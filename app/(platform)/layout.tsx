@@ -15,6 +15,7 @@ import { switchMode } from "@/lib/auth/switch-mode";
 import { currentViewer } from "@/lib/permissions/granted";
 import { getHomeFeatured } from "@/lib/settings/home-featured-server";
 import { ArabicNamePrompt } from "./arabic-name-prompt";
+import { BookingNudge } from "./booking-nudge";
 import { InstallInvite } from "./install-invite";
 import { PushInvite } from "./push-invite";
 import { pushReady } from "@/lib/push/config";
@@ -107,6 +108,8 @@ export default async function PlatformLayout({ children }: { children: ReactNode
       <InstallInvite />
       {/* دعوة تفعيل الإشعارات (adr/0064) — للطالب حيث جرسه، ولمن فتحها من أيقونتها. */}
       {mode === "participant" && pushReady() ? <PushInvite /> : null}
+      {/* مواعيد مفتوحة للحجز (adr/0068) — للطالب، وتتقدّم الدعوتين فلا يجتمع شريطان. */}
+      {mode === "participant" ? <BookingNudge /> : null}
       {children}
       {/* الاسم بالحروف العربية (adr/0062): نافذةٌ تُؤجَّل لا تُوقف. */}
       {session.status === "active" && session.nameToUpdate ? <ArabicNamePrompt name={session.nameToUpdate} /> : null}

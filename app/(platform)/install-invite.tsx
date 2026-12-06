@@ -7,6 +7,7 @@ import { isStandalone as standalone } from "@/lib/push/standalone";
 import type { PWAInstallElement } from "@khmyznikov/pwa-install";
 import { Button } from "@/components/shared/form";
 import { useFloatingBar } from "./floating-bar";
+import { useFloatingClaimed } from "./floating-claim";
 import { attachInArabic, createInstallElement } from "./install-dialog";
 import { laterStore } from "./later";
 import styles from "./install-invite.module.css";
@@ -83,10 +84,13 @@ export function InstallInvite() {
   }, []);
 
   const bar = useRef<HTMLElement | null>(null);
-  useFloatingBar(bar, available);
+  // بطاقة المواعيد المفتوحة تتقدّمها (adr/0068): تُخفى ما دامت تلك ظاهرة، بلا تأجيل.
+  const yielded = useFloatingClaimed();
+  const shown = available && !yielded && pathname !== "/notifications";
+  useFloatingBar(bar, shown);
 
   // في «تنبيهاتي» سطرٌ يدعو إلى التثبيت لأجل الإشعارات — فلا يجتمعان (adr/0064 · مراجعة البناء م٢).
-  if (!available || pathname === "/notifications") return null;
+  if (!shown) return null;
 
   const install = () => {
     const node = el.current;
