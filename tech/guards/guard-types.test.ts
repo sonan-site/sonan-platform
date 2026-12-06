@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { firstDifference, tokens } from "./guard-types.ts";
+
+const same = (a: string, b: string) => firstDifference(tokens(a), tokens(b)) === -1;
+
+describe("guard-types: المقابلة على الرموز لا على التنسيق", () => {
+  it("سطرٌ واحد وأسطرٌ متعددة سواء", () => {
+    const multi = `export type Json =
+  | string
+  | number
+  | { [key: string]: Json | undefined }
+  | Json[]`;
+    const single = "export type Json = string | number | { [key: string]: Json | undefined } | Json[]";
+    expect(same(multi, single)).toBe(true);
+  });
+
+  it("الفاصلة والفاصلة المنقوطة والتعليق لا تُعدّ", () => {
+    const a = `type T = { fn_a: { Args: never; Returns: number } } // تعليق`;
+    const b = `type T = {
+  fn_a: {
+    Args: never,
+    Returns: number,
+  },
+}`;
+    expect(same(a, b)).toBe(true);
+  });
+
+  it("ترويسة __InternalSupabase والنصّ المساعد بعد DatabaseWithoutInternals تُسقطان", () => {
+    const withHeader = `export type Database = {
+  __InternalSupabase: { PostgrestVersion: "14.17" }
+  public: { Tables: {} }
+}
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+export type Tables<T> = T`;
+    const without = `export type Database = { public: { Tables: {} } }
+type DatabaseWithoutInternals = Database
+export type Other = 1`;
+    expect(same(withHeader, without)).toBe(true);
+  });
+
+  it("فرق المخطط يُكشف: عمودٌ زائد، ونوعٌ مختلف، وصياغةٌ مختلفة", () => {
+    const base = "type R = { Row: { id: string; label: string | null } }";
+    expect(same(base, "type R = { Row: { id: string; label: string | null; extra: number } }")).toBe(false);
+    expect(same(base, "type R = { Row: { id: string; label: string } }")).toBe(false);
+    expect(same("type A = { Args: never }", "type A = { Args: Record<PropertyKey, never> }")).toBe(false);
+  });
+});

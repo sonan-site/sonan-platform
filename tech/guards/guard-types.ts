@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import ts from "typescript";
 import type { Guard } from "./harness.ts";
 
 const run = promisify(execFile);
@@ -83,48 +84,25 @@ export const guardTypes: Guard = {
     }
 
     const committed = await readFile(TYPES_PATH, "utf8");
-    /**
-     * التطبيع يُسقط ترويسة `__InternalSupabase` وتعليقها.
-     *
-     * **ليست جزءاً من المخطط:** تحمل نسخة PostgREST التي رُدَّت من الخادم
-     * المُستعلَم. والتوليد من عنوان القاعدة لا خادم فيه يُسأل فلا يكتبها —
-     * فمقابلتها تُفشل الحارس أبداً على فرقٍ لا يصف المخطط.
-     *
-     * ويُسقط معها **النصّ المساعد المذيَّل** (`DatabaseWithoutInternals` وما
-     * بعده): أنواعٌ عامّة تكتبها الأداة بصياغة تختلف بين مسارَي التوليد.
-     * فيبقى `Database` بجداوله ودوالّه وتعداداته — وهو المقصود.
-     */
-    const normalise = (value: string) =>
-      value
-        .split(/\r?\n/)
-        .filter((line) => !line.trimStart().startsWith("//"))
-        .join(String.fromCharCode(10))
-        .replace(/^ {2}__InternalSupabase: \{[\s\S]*?^ {2}\}$/m, "")
-        .split(/^type DatabaseWithoutInternals\b/m)[0]!
-        .replace(/\n{2,}/g, String.fromCharCode(10))
-        .trim();
+    const left = tokens(committed);
+    const right = tokens(generated);
+    const at = firstDifference(left, right);
 
-    if (normalise(generated) !== normalise(committed)) {
+    if (at >= 0) {
       // **أين** يختلف لا أنه اختلف. رسالةٌ تقول «شغّل الأمر» لا تنفع في CI،
       // حيث لا يستطيع القارئ تشغيل شيء — ولا تنفع من يبحث عن السبب.
-      const nl = String.fromCharCode(10);
-      const left = normalise(committed).split(nl);
-      const right = normalise(generated).split(nl);
-      const at = left.findIndex((line, i) => line !== right[i]);
-      const sample =
-        at < 0
-          ? `الطول مختلف: المُودَع ${left.length} سطراً والمولَّد ${right.length}.`
-          : `أول اختلاف عند السطر ${at + 1}:
-     المُودَع : ${left[at] ?? "(ينتهي)"}
-     المولَّد: ${right[at] ?? "(ينتهي)"}`;
-
+      const line = left[at] ? lineOf(committed, left[at].pos) : left.length ? lineOf(committed, left.at(-1)!.pos) : 1;
+      const around = (list: Token[]) =>
+        list.length > at ? list.slice(Math.max(0, at - 4), at + 6).map((t) => t.text).join(" ") : "(ينتهي)";
       return [
         {
           rule: "generated-differs",
           file: TYPES_PATH,
-          line: at < 0 ? 1 : at + 1,
+          line,
           message: `المولَّد يخالف المُودَع. شغّل \`pnpm db:types\` وأودِع الناتج.
-     ${sample}`,
+     أول اختلاف عند السطر ${line}:
+     المُودَع : ${around(left)}
+     المولَّد: ${around(right)}`,
         },
       ];
     }
@@ -132,3 +110,64 @@ export const guardTypes: Guard = {
     return [];
   },
 };
+
+type Token = { text: string; pos: number };
+
+/**
+ * رموز المخطط بلا تنسيق — المقابلة على الرموز لا على الأسطر.
+ *
+ * **لماذا:** طريقا التوليد (المشروع البعيد في جهاز المطوّر، والقاعدة المحلية في CI)
+ * يكتبان المخطط نفسه بتنسيقين: سطرٌ واحد أو أسطر، و`;` أو `,` بين الأعضاء، و`|`
+ * في أول الاتحاد أو بدونه. والتنسيق وصفُ أداةٍ لا وصفُ قاعدة، فلا يُفشل الحارس.
+ * والماسح يُسقط المسافات والتعليقات، ونُسقط نحن الفواصل و`|` الافتتاحي.
+ *
+ * ويُسقط **ترويسة `__InternalSupabase`** (نسخة PostgREST من الخادم المُستعلَم —
+ * والتوليد من عنوان القاعدة لا خادم فيه يُسأل) و**النصّ المساعد المذيَّل**
+ * (`DatabaseWithoutInternals` وما بعده: أنواعٌ عامّة تختلف بين مسارَي التوليد).
+ * فيبقى `Database` بجداوله ودوالّه وتعداداته — وهو المقصود.
+ */
+export function tokens(source: string): Token[] {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source);
+  const out: Token[] = [];
+  const opensUnion = new Set(["=", ":", "(", "<", "[", "|"]);
+  let skipDepth = -1;
+  let depth = 0;
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+    const text = scanner.getTokenText();
+    if (text === "{") depth += 1;
+    if (text === "}") {
+      depth -= 1;
+      if (depth === skipDepth) {
+        skipDepth = -1;
+        continue;
+      }
+    }
+    if (skipDepth >= 0) continue;
+    // `__InternalSupabase: { … }` — يُتخطّى إلى قوسه الغالق.
+    if (text === "__InternalSupabase") {
+      skipDepth = depth;
+      continue;
+    }
+    if (depth === 0 && text === "DatabaseWithoutInternals" && out.at(-1)?.text === "type") {
+      out.pop();
+      break;
+    }
+    if (kind === ts.SyntaxKind.SemicolonToken || kind === ts.SyntaxKind.CommaToken) continue;
+    if (kind === ts.SyntaxKind.BarToken && opensUnion.has(out.at(-1)?.text ?? "")) continue;
+    out.push({ text, pos: scanner.getTokenStart() });
+  }
+  return out;
+}
+
+/** أول موضعٍ يختلف فيه الرمزان، أو ‎-1 إن تطابقا. */
+export function firstDifference(left: Token[], right: Token[]): number {
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i += 1) if (left[i]?.text !== right[i]?.text) return i;
+  return -1;
+}
+
+function lineOf(source: string, pos: number): number {
+  let line = 1;
+  for (let i = 0; i < pos && i < source.length; i += 1) if (source.charCodeAt(i) === 10) line += 1;
+  return line;
+}
