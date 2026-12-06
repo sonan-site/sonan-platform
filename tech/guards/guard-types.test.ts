@@ -61,6 +61,12 @@ describe("guard-types: المقابلة على الرموز لا على التن
     expect(same(fresh, old.replace("Returns: boolean", "Returns: number"))).toBe(false);
   });
 
+  it("معامل الدالة المحسوبة: Omit<Row, ComputedFields> وRow سواء", () => {
+    const fresh = `type F = { fn_ok: { Args: { p: Omit<Database["public"]["Tables"]["profiles"]["Row"], Database["public"]["Tables"]["profiles"]["ComputedFields"]> } } }`;
+    const old = `type F = { fn_ok: { Args: { p: Database["public"]["Tables"]["profiles"]["Row"] } } }`;
+    expect(same(fresh, old)).toBe(true);
+  });
+
   it("ترويسة __InternalSupabase والنصّ المساعد بعد DatabaseWithoutInternals تُسقطان", () => {
     const withHeader = `export type Database = {
   __InternalSupabase: { PostgrestVersion: "14.17" }

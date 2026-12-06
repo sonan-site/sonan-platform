@@ -1,6 +1,4 @@
 import { execFile } from "node:child_process";
-import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -91,7 +89,6 @@ export const guardTypes: Guard = {
     const at = firstDifference(left, right);
 
     if (at >= 0) {
-      if (process.env["CI"]) { writeFileSync("/tmp/gen.ts", generated); spawnSync("sh", ["-c", "echo '<<<GEN'; cat /tmp/gen.ts; echo 'GEN>>>'"], { stdio: "inherit" }); } // مؤقّت للتشخيص
       // **أين** يختلف لا أنه اختلف. رسالةٌ تقول «شغّل الأمر» لا تنفع في CI،
       // حيث لا يستطيع القارئ تشغيل شيء — ولا تنفع من يبحث عن السبب.
       const line = left[at] ? lineOf(committed, left[at].pos) : left.length ? lineOf(committed, left.at(-1)!.pos) : 1;
@@ -177,7 +174,8 @@ export function tokens(source: string): Token[] {
  * لا يكتبه 2.115.0 المثبَّت في CI، والمعنى واحد في هذه القاعدة:
  *
  * - `ComputedFields` لكل جدول، والحقل المحسوب في `Row` (`fn_profile_is_complete`
- *   على `profiles`): القديمة لا تكتبهما. يُسقطان، والدالة نفسها تبقى مقابَلةً في `Functions`.
+ *   على `profiles`): القديمة لا تكتبهما. يُسقطان، والدالة نفسها تبقى مقابَلةً في `Functions`،
+ *   ومعاملها `Omit<…["Row"], …["ComputedFields"]>` يُقابَل بـ`…["Row"]` كما تكتبه القديمة.
  * - `Args: Record<PropertyKey, never>` لدالةٍ بلا معاملات — والقديمة `Args: never`.
  * - `NonNullable<Json>` لعمود JSON غير فارغ — والقديمة `Json`، وكلاهما يقبل الكائن.
  *
@@ -212,6 +210,15 @@ function toolNeutral(list: Token[]): Token[] {
     if (at(i, "Record", "<", "PropertyKey", "never", ">") && out.at(-1)?.text === ":" && out.at(-2)?.text === "Args") {
       out.push({ ...list[i]!, text: "never" });
       i += 4;
+      continue;
+    }
+    // `Omit<Database["public"]["Tables"][T]["Row"], Database["public"]["Tables"][T]["ComputedFields"]>`
+    const table = list[i + 10]?.text ?? "";
+    const row = ["Database", "[", '"public"', "]", "[", '"Tables"', "]", "[", table, "]", "[", '"Row"', "]"];
+    const fields = [...row.slice(0, 11), '"ComputedFields"', "]"];
+    if (at(i, "Omit", "<", ...row) && at(i + 2 + row.length, ...fields, ">")) {
+      for (let k = 0; k < row.length; k += 1) out.push({ ...list[i + 2 + k]! });
+      i += 2 + row.length + fields.length;
       continue;
     }
     if (at(i, "NonNullable", "<", "Json", ">")) {
