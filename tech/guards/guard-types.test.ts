@@ -35,6 +35,19 @@ describe("guard-types: المقابلة على الرموز لا على التن
     expect(same("type T = (A | B)[]", "type T = A | B[]")).toBe(false);
   });
 
+  it("صياغتا الأداة القديمة والحديثة للمخطط نفسه سواء", () => {
+    const fresh = `type D = {
+  t: { Row: { v: NonNullable<Json>; w: Json | null }; ComputedFields: never; Insert: { v: NonNullable<Json> } }
+  fn_a: { Args: Record<PropertyKey, never>; Returns: number }
+}`;
+    const old = `type D = {
+  t: { Row: { v: Json; w: Json | null }; Insert: { v: Json } }
+  fn_a: { Args: never; Returns: number }
+}`;
+    expect(same(fresh, old)).toBe(true);
+    expect(same("type F = { fn_a: { Args: Record<PropertyKey, never> } }", "type F = { fn_a: { Args: { p: string } } }")).toBe(false);
+  });
+
   it("ترويسة __InternalSupabase والنصّ المساعد بعد DatabaseWithoutInternals تُسقطان", () => {
     const withHeader = `export type Database = {
   __InternalSupabase: { PostgrestVersion: "14.17" }

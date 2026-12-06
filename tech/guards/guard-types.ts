@@ -171,6 +171,44 @@ export function tokens(source: string): Token[] {
       out.splice(i, 1);
     }
   }
+  return toolNeutral(unquoteKeys(out));
+}
+
+/**
+ * صياغتا الأداة للمخطط نفسه تُوحَّدان. الأداة الأحدث (في المشروع البعيد) تكتب ما
+ * لا يكتبه 2.115.0 المثبَّت في CI، والمعنى واحد في هذه القاعدة:
+ *
+ * - `ComputedFields: never` لكل جدول — لا حقول محسوبة هنا. يُسقط.
+ * - `Args: Record<PropertyKey, never>` لدالةٍ بلا معاملات — والقديمة `Args: never`.
+ * - `NonNullable<Json>` لعمود JSON غير فارغ — والقديمة `Json`، وكلاهما يقبل الكائن.
+ *
+ * ولا تُرفع الأداة في CI لتوحيدهما: 2.122.1 تُقلع قاعدةً تمنح الزائر تنفيذ كل دالة
+ * بافتراضها، فتخالف الحيّ وتُفشل اختبارات الأمن بلا سبب في الهجرات (٦ ديسمبر ٢٠٢٦).
+ */
+function toolNeutral(list: Token[]): Token[] {
+  const out: Token[] = [];
+  const at = (i: number, ...texts: string[]) => texts.every((t, k) => list[i + k]?.text === t);
+  for (let i = 0; i < list.length; i += 1) {
+    if (at(i, "ComputedFields", ":", "never")) {
+      i += 2;
+      continue;
+    }
+    if (at(i, "Record", "<", "PropertyKey", "never", ">") && out.at(-1)?.text === ":" && out.at(-2)?.text === "Args") {
+      out.push({ ...list[i]!, text: "never" });
+      i += 4;
+      continue;
+    }
+    if (at(i, "NonNullable", "<", "Json", ">")) {
+      out.push({ ...list[i + 2]! });
+      i += 3;
+      continue;
+    }
+    out.push(list[i]!);
+  }
+  return out;
+}
+
+function unquoteKeys(out: Token[]): Token[] {
   // اسم المفتاح منصوصاً أو مجرّداً سواء: `"public":` و`public:` مفتاحٌ واحد.
   for (let i = 0; i < out.length - 1; i += 1) {
     const name = out[i]!.text;
