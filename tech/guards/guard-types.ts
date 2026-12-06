@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import ts from "typescript";
 import type { Guard } from "./harness.ts";
+import { redactSecrets } from "./redact.ts";
 
 const run = promisify(execFile);
 const TYPES_PATH = "lib/db/database.types.ts";
@@ -72,7 +73,8 @@ export const guardTypes: Guard = {
       });
       generated = stdout;
     } catch (error) {
-      const first = (error as Error).message.split("\n")[0] ?? "سبب غير معروف";
+      // سطر الفشل يحمل نصّ الأمر بـ`--db-url` وكلمة مرور القاعدة — يُخفى قبل الطباعة.
+      const first = redactSecrets((error as Error).message.split("\n")[0] ?? "سبب غير معروف");
       return [
         {
           rule: "check-unavailable",
