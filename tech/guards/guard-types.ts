@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { writeSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -90,10 +91,7 @@ export const guardTypes: Guard = {
     const at = firstDifference(left, right);
 
     if (at >= 0) {
-      if (process.env["CI"]) writeSync(2, `<<<GEN
-${generated}
-GEN>>>
-`); // مؤقّت للتشخيص
+      if (process.env["CI"]) { writeFileSync("/tmp/gen.ts", generated); spawnSync("sh", ["-c", "echo '<<<GEN'; cat /tmp/gen.ts; echo 'GEN>>>'"], { stdio: "inherit" }); } // مؤقّت للتشخيص
       // **أين** يختلف لا أنه اختلف. رسالةٌ تقول «شغّل الأمر» لا تنفع في CI،
       // حيث لا يستطيع القارئ تشغيل شيء — ولا تنفع من يبحث عن السبب.
       const line = left[at] ? lineOf(committed, left[at].pos) : left.length ? lineOf(committed, left.at(-1)!.pos) : 1;
@@ -178,7 +176,8 @@ export function tokens(source: string): Token[] {
  * صياغتا الأداة للمخطط نفسه تُوحَّدان. الأداة الأحدث (في المشروع البعيد) تكتب ما
  * لا يكتبه 2.115.0 المثبَّت في CI، والمعنى واحد في هذه القاعدة:
  *
- * - `ComputedFields: never` لكل جدول — لا حقول محسوبة هنا. يُسقط.
+ * - `ComputedFields` لكل جدول، والحقل المحسوب في `Row` (`fn_profile_is_complete`
+ *   على `profiles`): القديمة لا تكتبهما. يُسقطان، والدالة نفسها تبقى مقابَلةً في `Functions`.
  * - `Args: Record<PropertyKey, never>` لدالةٍ بلا معاملات — والقديمة `Args: never`.
  * - `NonNullable<Json>` لعمود JSON غير فارغ — والقديمة `Json`، وكلاهما يقبل الكائن.
  *
@@ -188,9 +187,26 @@ export function tokens(source: string): Token[] {
 function toolNeutral(list: Token[]): Token[] {
   const out: Token[] = [];
   const at = (i: number, ...texts: string[]) => texts.every((t, k) => list[i + k]?.text === t);
+  // أسماء الحقول المحسوبة: `ComputedFields: "a" | "b"`.
+  const computed = new Set<string>();
   for (let i = 0; i < list.length; i += 1) {
-    if (at(i, "ComputedFields", ":", "never")) {
+    if (!at(i, "ComputedFields", ":")) continue;
+    for (let j = i + 2; list[j]?.text.startsWith('"'); j += list[j + 1]?.text === "|" ? 2 : 1) {
+      computed.add(JSON.parse(list[j]!.text) as string);
+      if (list[j + 1]?.text !== "|") break;
+    }
+  }
+  for (let i = 0; i < list.length; i += 1) {
+    if (at(i, "ComputedFields", ":")) {
       i += 2;
+      while (list[i + 1]?.text === "|") i += 2;
+      continue;
+    }
+    // الحقل المحسوب عضوٌ بنوعٍ بسيط (`boolean | null`)، لا كائن الدالة في `Functions`.
+    if (computed.has(list[i]!.text) && list[i + 1]?.text === ":" && list[i + 2]?.text !== "{") {
+      let j = i + 2;
+      while (j < list.length && list[j]!.text !== "}" && !(list[j + 1]?.text === ":" && j > i + 2 && list[j - 1]?.text !== "|")) j += 1;
+      i = j - 1;
       continue;
     }
     if (at(i, "Record", "<", "PropertyKey", "never", ">") && out.at(-1)?.text === ":" && out.at(-2)?.text === "Args") {

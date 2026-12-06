@@ -48,6 +48,19 @@ describe("guard-types: المقابلة على الرموز لا على التن
     expect(same("type F = { fn_a: { Args: Record<PropertyKey, never> } }", "type F = { fn_a: { Args: { p: string } } }")).toBe(false);
   });
 
+  it("الحقل المحسوب في Row وComputedFields يُسقطان، والدالة في Functions تبقى", () => {
+    const fresh = `type D = {
+  profiles: { Row: { id: string; fn_ok: boolean | null; user_id: string }; ComputedFields: "fn_ok"; Insert: { id?: string } }
+  Functions: { fn_ok: { Args: { p: string }; Returns: boolean } }
+}`;
+    const old = `type D = {
+  profiles: { Row: { id: string; user_id: string }; Insert: { id?: string } }
+  Functions: { fn_ok: { Args: { p: string }; Returns: boolean } }
+}`;
+    expect(same(fresh, old)).toBe(true);
+    expect(same(fresh, old.replace("Returns: boolean", "Returns: number"))).toBe(false);
+  });
+
   it("ترويسة __InternalSupabase والنصّ المساعد بعد DatabaseWithoutInternals تُسقطان", () => {
     const withHeader = `export type Database = {
   __InternalSupabase: { PostgrestVersion: "14.17" }
