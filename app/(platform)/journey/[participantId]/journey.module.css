@@ -424,12 +424,45 @@ button.step:active {
 
 .readerHead {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin: 0;
+  margin-block: calc(var(--space-2) * -1);
   font-size: var(--text-sm);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* الموضع: اسم الوحدة ثم «٢ من ٤» بفاصل، ويلتفّ إن ضاق السطر. */
+.readerWhere {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  margin: 0;
+}
+
+.readerWhere > span + span::before {
+  content: "· ";
+}
+
+/* «أخفِ النص»: المشارك يكرّر من حفظه فلا يرى النص. هدف لمسٍ ٤٤px بلا إطار. */
+.readerHide {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-accent-hover);
+  background: none;
+  cursor: pointer;
+}
+
+.readerHide:active {
+  transform: scale(0.97);
 }
 
 .readerText {
@@ -762,7 +795,8 @@ button.step:active {
   }
 
   .readerStep:active:not([aria-disabled="true"]),
-  .readerOpen:active {
+  .readerOpen:active,
+  .readerHide:active {
     transform: none;
   }
 }

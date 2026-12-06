@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { useStoredState } from "@/components/shared/use-stored-state";
 import { formatNumber } from "@/lib/format";
 import {
   missingWindow,
@@ -78,6 +79,9 @@ export function UnitReader({
   const inflight = useRef(false);
   const at = useRef(0);
   const [error, setError] = useState<string | null>(null);
+  // المشارك يخفي النص ليكرّر من حفظه، ويتذكّره جهازه لهذا الحقل حتى يعيده — قرارُه لا إعداد المشرف.
+  const [hiddenValue, setHiddenValue] = useStoredState<"0" | "1">(`sonan.unitText.hidden.${participantId}.${label}`, "0");
+  const hidden = hiddenValue === "1";
 
   const ensure = useCallback(async () => {
     if (inflight.current) return;
@@ -129,13 +133,13 @@ export function UnitReader({
 
   useEffect(() => {
     const el = textRef.current;
-    if (!el || expanded) return;
+    if (!el || expanded || hidden) return;
     const measure = () => setClamped(el.scrollHeight > el.clientHeight + 1);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [open, currentSeq, currentText, expanded]);
+  }, [open, currentSeq, currentText, expanded, hidden]);
 
   if (!material || sequences.length === 0) return null;
   const total = sequences.length;
@@ -161,7 +165,14 @@ export function UnitReader({
 
   if (!open) {
     return (
-      <button type="button" className={styles.readerOpen} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={styles.readerOpen}
+        onClick={() => {
+          setHiddenValue("0");
+          setOpen(true);
+        }}
+      >
         اعرض النصوص ({countPhrase(material, total)})
       </button>
     );
@@ -173,16 +184,22 @@ export function UnitReader({
 
   return (
     <section className={styles.reader} aria-label={`نصوص ${label}`} onKeyDown={onKey}>
-      <p className={styles.readerHead}>
-        <span>{readerTitle(material, seq)}</span>
-        {total > 1 ? (
-          <span aria-live="polite">
-            {formatNumber(index + 1)} من {formatNumber(total)}
-          </span>
-        ) : null}
-      </p>
+      <div className={styles.readerHead}>
+        <p className={styles.readerWhere}>
+          <span>{readerTitle(material, seq)}</span>
+          {total > 1 ? (
+            <span aria-live="polite">
+              {formatNumber(index + 1)} من {formatNumber(total)}
+            </span>
+          ) : null}
+        </p>
+        <button type="button" className={styles.readerHide} onClick={() => setHiddenValue(hidden ? "0" : "1")}>
+          {hidden ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
+          {hidden ? "اعرض النص" : "أخفِ النص"}
+        </button>
+      </div>
 
-      {waiting && error ? (
+      {hidden ? null : waiting && error ? (
         <p role="alert" className={styles.readerError}>
           {error}{" "}
           <button type="button" className={styles.readerStep} onClick={() => void ensure()}>
@@ -231,7 +248,7 @@ export function UnitReader({
           لا نص لهذه الوحدة
         </p>
       )}
-      {unit?.attribution ? <p className={styles.readerBy}>— {unit.attribution}</p> : null}
+      {!hidden && unit?.attribution ? <p className={styles.readerBy}>— {unit.attribution}</p> : null}
 
       {total > 1 ? (
         <div className={styles.readerNav}>
