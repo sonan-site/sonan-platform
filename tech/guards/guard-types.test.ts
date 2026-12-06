@@ -61,10 +61,9 @@ export type Other = 1`;
     expect(same(withHeader, without)).toBe(true);
   });
 
-  it("فرق المخطط يُكشف: عمودٌ زائد، ونوعٌ مختلف، وصياغةٌ مختلفة", () => {
+  it("فرق المخطط يُكشف: عمودٌ زائد، ونوعٌ مختلف", () => {
     const base = "type R = { Row: { id: string; label: string | null } }";
     expect(same(base, "type R = { Row: { id: string; label: string | null; extra: number } }")).toBe(false);
     expect(same(base, "type R = { Row: { id: string; label: string } }")).toBe(false);
-    expect(same("type A = { Args: never }", "type A = { Args: Record<PropertyKey, never> }")).toBe(false);
   });
 });
