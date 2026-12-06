@@ -118,8 +118,9 @@ type Token = { text: string; pos: number };
  *
  * **لماذا:** طريقا التوليد (المشروع البعيد في جهاز المطوّر، والقاعدة المحلية في CI)
  * يكتبان المخطط نفسه بتنسيقين: سطرٌ واحد أو أسطر، و`;` أو `,` بين الأعضاء، و`|`
- * في أول الاتحاد أو بدونه. والتنسيق وصفُ أداةٍ لا وصفُ قاعدة، فلا يُفشل الحارس.
- * والماسح يُسقط المسافات والتعليقات، ونُسقط نحن الفواصل و`|` الافتتاحي.
+ * في أول الاتحاد أو بدونه، واسم المفتاح منصوصاً أو مجرّداً. والتنسيق وصفُ أداةٍ لا
+ * وصفُ قاعدة، فلا يُفشل الحارس. والماسح يُسقط المسافات والتعليقات، ونُسقط نحن الفواصل
+ * و`|` الافتتاحي، ونوحّد علامات التنصيص ونجرّد المفتاح المنصوص.
  *
  * ويُسقط **ترويسة `__InternalSupabase`** (نسخة PostgREST من الخادم المُستعلَم —
  * والتوليد من عنوان القاعدة لا خادم فيه يُسأل) و**النصّ المساعد المذيَّل**
@@ -154,7 +155,18 @@ export function tokens(source: string): Token[] {
     }
     if (kind === ts.SyntaxKind.SemicolonToken || kind === ts.SyntaxKind.CommaToken) continue;
     if (kind === ts.SyntaxKind.BarToken && opensUnion.has(out.at(-1)?.text ?? "")) continue;
-    out.push({ text, pos: scanner.getTokenStart() });
+    // النص بعلامتَي تنصيص مزدوجتين أياً كانت علامته في المصدر.
+    const value = kind === ts.SyntaxKind.StringLiteral ? JSON.stringify(scanner.getTokenValue()) : text;
+    out.push({ text: value, pos: scanner.getTokenStart() });
+  }
+  // اسم المفتاح منصوصاً أو مجرّداً سواء: `"public":` و`public:` مفتاحٌ واحد.
+  for (let i = 0; i < out.length - 1; i += 1) {
+    const name = out[i]!.text;
+    const next = out[i + 1]!.text;
+    if (name.startsWith('"') && (next === ":" || next === "?")) {
+      const bare = JSON.parse(name) as string;
+      if (/^[A-Za-z_$][\w$]*$/.test(bare)) out[i] = { ...out[i]!, text: bare };
+    }
   }
   return out;
 }

@@ -25,6 +25,11 @@ describe("guard-types: المقابلة على الرموز لا على التن
     expect(same(a, b)).toBe(true);
   });
 
+  it("المفتاح المنصوص والمجرّد سواء، وعلامة التنصيص المفردة والمزدوجة سواء", () => {
+    expect(same(`type D = { "public": { a?: 'x' } }`, `type D = { public: { "a"?: "x" } }`)).toBe(true);
+    expect(same(`type D = { "my-key": 1 }`, `type D = { my_key: 1 }`)).toBe(false);
+  });
+
   it("ترويسة __InternalSupabase والنصّ المساعد بعد DatabaseWithoutInternals تُسقطان", () => {
     const withHeader = `export type Database = {
   __InternalSupabase: { PostgrestVersion: "14.17" }
