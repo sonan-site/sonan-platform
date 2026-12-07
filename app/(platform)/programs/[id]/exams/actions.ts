@@ -6,6 +6,7 @@ import { EMPTY_FORM_STATE, toFieldErrors, type FormState } from "@/lib/auth/form
 import { createClient } from "@/lib/db/server";
 import { nowIso, riyadhDayEnd, riyadhDayStart } from "@/lib/format";
 import { authorizeRequest } from "@/lib/permissions/server";
+import { renumber } from "@/lib/programs/reorder";
 import type { BankRow } from "@/lib/exams/bank-import";
 import type { Json } from "@/lib/db/database.types";
 
@@ -69,6 +70,9 @@ const examSchema = z
     eligibilityOn: optionalDay,
     judgeCount: optionalNumber(z.number().int().positive("عدد موجب")),
     awardPercentage: optionalNumber(z.number().min(0, "بين 0 و100").max(100, "بين 0 و100")),
+    easyPct: optionalNumber(z.number().int("عدد صحيح").min(0, "بين 0 و100").max(100, "بين 0 و100")),
+    mediumPct: optionalNumber(z.number().int("عدد صحيح").min(0, "بين 0 و100").max(100, "بين 0 و100")),
+    hardPct: optionalNumber(z.number().int("عدد صحيح").min(0, "بين 0 و100").max(100, "بين 0 و100")),
   })
   .refine((v) => v.examType !== "oral" || v.stage === "final", { path: ["stage"], message: "الشفهي نهائي دائماً" })
   .refine((v) => v.examType !== "remote" || v.secondsPerQuestion !== undefined, {
@@ -96,6 +100,14 @@ const examSchema = z
     path: ["scopeToPct"],
     message: "نهاية النطاق بعد بدايته",
   })
+  // توزيع الصعوبة (adr/0069): الثلاث فارغة = بلا توزيع، أو كلها ومجموعها ١٠٠.
+  .refine(
+    (v) => {
+      const set = [v.easyPct, v.mediumPct, v.hardPct].filter((x) => x !== undefined);
+      return set.length === 0 || (set.length === 3 && set.reduce((a, b) => a + b, 0) === 100);
+    },
+    { path: ["hardPct"], message: "املأ النسب الثلاث ومجموعها 100، أو أفرغها كلها" },
+  )
   .refine((v) => !v.examId || v.prerequisiteExamId !== v.examId, {
     path: ["prerequisiteExamId"],
     message: "الاختبار لا يشترط نفسه",
@@ -128,6 +140,9 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
     eligibilityOn: String(form.get("eligibilityOn") ?? ""),
     judgeCount: text("judgeCount"),
     awardPercentage: text("awardPercentage"),
+    easyPct: text("easyPct"),
+    mediumPct: text("mediumPct"),
+    hardPct: text("hardPct"),
   });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
 
@@ -154,6 +169,9 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
     eligibility_at: !remote && v.eligibilityOn ? riyadhDayEnd(v.eligibilityOn) : null,
     judge_count: remote ? null : (v.judgeCount ?? null),
     award_percentage: remote ? null : (v.awardPercentage ?? null),
+    difficulty_easy_pct: v.easyPct ?? null,
+    difficulty_medium_pct: v.mediumPct ?? null,
+    difficulty_hard_pct: v.hardPct ?? null,
   };
 
   const db = await createClient();
@@ -161,11 +179,16 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
     // تعديلٌ رجعي لإعدادٍ مقفل (الهجرة ٠٨٦): بسببٍ يُدقَّق، ثم يكمل الحفظ العادي بلا تغييرٍ مقفل.
     const reason = String(form.get("overrideReason") ?? "").trim();
     if (reason) {
+      const difficulty = {
+        difficulty_easy_pct: row.difficulty_easy_pct,
+        difficulty_medium_pct: row.difficulty_medium_pct,
+        difficulty_hard_pct: row.difficulty_hard_pct,
+      };
       const locked = remote
-        ? { pass_percentage: row.pass_percentage, question_count: row.question_count,
+        ? { ...difficulty, pass_percentage: row.pass_percentage, question_count: row.question_count,
             seconds_per_question: row.seconds_per_question, max_skips: row.max_skips, track_id: row.track_id,
             scope_from_pct: row.scope_from_pct, scope_to_pct: row.scope_to_pct, entry_percentage: row.entry_percentage }
-        : { pass_percentage: row.pass_percentage, question_count: row.question_count, judge_count: row.judge_count,
+        : { ...difficulty, pass_percentage: row.pass_percentage, question_count: row.question_count, judge_count: row.judge_count,
             award_percentage: row.award_percentage, entry_percentage: row.entry_percentage,
             prerequisite_exam_id: row.prerequisite_exam_id, eligibility_at: row.eligibility_at, track_id: row.track_id };
       const { error } = await db.rpc("fn_override_exam_settings", {
@@ -208,6 +231,11 @@ const questionSchema = z.object({
   answer: z.string().max(2000),
   tf_answer: z.enum(["صح", "خطأ"]).optional(),
   options: z.array(z.object({ text: z.string().max(300), correct: z.boolean() })).max(6),
+  // adr/0069: النمط والأصل اختياريان، والملف يشير إلى الأصل بمعرّفٍ فيه.
+  pattern_id: z.uuid().nullable().optional(),
+  parent_question_id: z.uuid().nullable().optional(),
+  ref: z.string().max(60).optional(),
+  parent_ref: z.string().max(60).optional(),
 });
 
 /** سؤالٌ بخياراته — جديدٌ أو معدَّل. والقاعدة تفرض الاتساق وتقول الخطأ. */
@@ -278,6 +306,11 @@ const criterionSchema = z.object({
   programId: z.uuid(),
   label: z.string().trim().min(2, "اسم المعيار مطلوب").max(60, "لا يزيد عن 60 حرفاً"),
   deductionValue: z.coerce.number().positive("قيمة الخصم عدد موجب").max(1000, "قيمة كبيرة"),
+  description: z
+    .string()
+    .trim()
+    .max(300, "الوصف لا يزيد عن 300 حرف")
+    .transform((v) => (v === "" ? null : v)),
 });
 
 export async function addCriterion(_prev: FormState, form: FormData): Promise<FormState> {
@@ -285,6 +318,7 @@ export async function addCriterion(_prev: FormState, form: FormData): Promise<Fo
     programId: form.get("programId"),
     label: form.get("label"),
     deductionValue: form.get("deductionValue"),
+    description: String(form.get("description") ?? ""),
   });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
   const denied = await guard(parsed.data.programId);
@@ -301,6 +335,7 @@ export async function addCriterion(_prev: FormState, form: FormData): Promise<Fo
     program_id: parsed.data.programId,
     label: parsed.data.label,
     deduction_value: parsed.data.deductionValue,
+    description: parsed.data.description,
     sort_order: count ?? 0,
   });
   if (error) return { error: "تعذّرت إضافة المعيار." };
@@ -326,4 +361,250 @@ export async function archiveCriterion(programId: string, criterionId: string): 
   if (error || (data?.length ?? 0) === 0) return { error: "تعذّر حذف المعيار." };
   examsPath(programId);
   return EMPTY_FORM_STATE;
+}
+
+/**
+ * تعديل معيار (`adr/0069`): وصفه دائماً، واسمه وقيمته ما لم يُخصم به —
+ * والقاعدة تمنع تعديل المستعمَل وتقول ذلك.
+ */
+export async function updateCriterion(_prev: FormState, form: FormData): Promise<FormState> {
+  const id = z.uuid().safeParse(form.get("criterionId"));
+  const parsed = criterionSchema.safeParse({
+    programId: form.get("programId"),
+    label: form.get("label"),
+    deductionValue: form.get("deductionValue"),
+    description: String(form.get("description") ?? ""),
+  });
+  if (!id.success) return { error: "معيار غير معروف." };
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
+  const denied = await guard(parsed.data.programId);
+  if (denied) return denied;
+
+  const db = await createClient();
+  const { data: current } = await db
+    .from("deduction_criteria")
+    .select("label, deduction_value")
+    .eq("id", id.data)
+    .eq("program_id", parsed.data.programId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!current) return { error: "المعيار غير موجود." };
+  // ما لم يتغيّر لا يُرسَل، فوصف المستعمَل يُعدَّل وحده بلا رفض.
+  const changes: { description: string | null; label?: string; deduction_value?: number } = {
+    description: parsed.data.description,
+  };
+  if (current.label !== parsed.data.label) changes.label = parsed.data.label;
+  if (Number(current.deduction_value) !== parsed.data.deductionValue) changes.deduction_value = parsed.data.deductionValue;
+
+  const { data, error } = await db
+    .from("deduction_criteria")
+    .update(changes)
+    .eq("id", id.data)
+    .eq("program_id", parsed.data.programId)
+    .is("deleted_at", null)
+    .select("id");
+  if (error) return { error: bankMessage(error, "تعذّر حفظ المعيار.") };
+  if ((data?.length ?? 0) === 0) return { error: "لم يُحفظ المعيار — تحقّق من صلاحيتك." };
+  examsPath(parsed.data.programId);
+  return { notice: "حُفظ المعيار." };
+}
+
+export async function moveCriterion(programId: string, criterionId: string, direction: "up" | "down"): Promise<FormState> {
+  if (!z.object({ p: z.uuid(), c: z.uuid() }).safeParse({ p: programId, c: criterionId }).success) {
+    return { error: "معيار غير معروف." };
+  }
+  const denied = await guard(programId);
+  if (denied) return denied;
+
+  const db = await createClient();
+  const { data, error } = await db
+    .from("deduction_criteria")
+    .select("id, sort_order")
+    .eq("program_id", programId)
+    .is("question_id", null)
+    .is("deleted_at", null)
+    .order("sort_order")
+    .order("created_at");
+  if (error || !(await renumber(db, "deduction_criteria", data ?? [], criterionId, direction))) {
+    return { error: "تعذّر ترتيب المعيار." };
+  }
+  examsPath(programId);
+  return EMPTY_FORM_STATE;
+}
+
+// ── أنماط الأسئلة (adr/0069) ──
+
+const DIFFICULTY = z.enum(["easy", "medium", "hard"], "اختر الصعوبة");
+
+const patternSchema = z.object({
+  programId: z.uuid(),
+  patternId: z.uuid().optional(),
+  name: z.string().trim().min(2, "اسم النمط من حرفين").max(60, "لا يزيد عن 60 حرفاً"),
+  difficulty: DIFFICULTY,
+  position: optionalNumber(z.number().int().min(1, "من 1")),
+  overrideReason: z.string().trim().max(500, "السبب لا يزيد عن 500 حرف").optional(),
+});
+
+/** آخر ترتيبٍ في صعوبةٍ — النمط الجديد أو المنقول إليها يأتي بعد أنماطها. */
+async function nextOrder(db: Awaited<ReturnType<typeof createClient>>, programId: string, difficulty: string) {
+  const { count } = await db
+    .from("question_patterns")
+    .select("id", { count: "exact", head: true })
+    .eq("program_id", programId)
+    .eq("difficulty", difficulty as "easy" | "medium" | "hard")
+    .is("deleted_at", null);
+  return count ?? 0;
+}
+
+function patternMessage(error: { code?: string; message: string }, fallback: string): string {
+  if (error.code === "23505") return "في البرنامج نمطٌ بهذا الاسم.";
+  return bankMessage(error, fallback);
+}
+
+/**
+ * إضافة نمط أو تعديله. الاسم حرّ دائماً، والصعوبة والترتيب يُقفلان ببدء اختبارٍ
+ * موزَّع في البرنامج — فتغييرهما بعده تعديلٌ رجعي بسببٍ يُسجَّل (`fn_override_pattern`).
+ */
+export async function savePattern(_prev: FormState, form: FormData): Promise<FormState> {
+  const text = (key: string) => {
+    const v = form.get(key);
+    return typeof v === "string" && v.trim() !== "" ? v : undefined;
+  };
+  const parsed = patternSchema.safeParse({
+    programId: form.get("programId"),
+    patternId: text("patternId"),
+    name: form.get("name"),
+    difficulty: form.get("difficulty"),
+    position: text("position"),
+    overrideReason: text("overrideReason"),
+  });
+  if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
+  const v = parsed.data;
+  const denied = await guard(v.programId);
+  if (denied) return denied;
+
+  const db = await createClient();
+  if (!v.patternId) {
+    const { error } = await db.from("question_patterns").insert({
+      program_id: v.programId,
+      name: v.name,
+      difficulty: v.difficulty,
+      sort_order: await nextOrder(db, v.programId, v.difficulty),
+    });
+    if (error) return { error: patternMessage(error, "تعذّرت إضافة النمط.") };
+    examsPath(v.programId);
+    return { notice: "أُضيف النمط." };
+  }
+
+  const { data: current } = await db
+    .from("question_patterns")
+    .select("difficulty")
+    .eq("id", v.patternId)
+    .eq("program_id", v.programId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!current) return { error: "النمط غير موجود." };
+
+  if (v.overrideReason) {
+    const { error } = await db.rpc("fn_override_pattern", {
+      p_pattern_id: v.patternId,
+      p_changes: { difficulty: v.difficulty, ...(v.position ? { position: v.position } : {}) } as unknown as Json,
+      p_reason: v.overrideReason,
+    });
+    if (error) return { error: bankMessage(error, "تعذّر التعديل الرجعي.") };
+  }
+  const moved = !v.overrideReason && current.difficulty !== v.difficulty;
+  const { data, error } = await db
+    .from("question_patterns")
+    .update({
+      name: v.name,
+      ...(moved ? { difficulty: v.difficulty, sort_order: await nextOrder(db, v.programId, v.difficulty) } : {}),
+    })
+    .eq("id", v.patternId)
+    .eq("program_id", v.programId)
+    .is("deleted_at", null)
+    .select("id");
+  if (error) return { error: patternMessage(error, "تعذّر حفظ النمط.") };
+  if ((data?.length ?? 0) === 0) return { error: "لم يُحفظ النمط — تحقّق من صلاحيتك." };
+  examsPath(v.programId);
+  return { notice: "حُفظ النمط." };
+}
+
+/** ترتيب النمط داخل صعوبته — الأعلى الأصعب، وإليه تذهب زيادة القسمة. */
+export async function movePattern(programId: string, patternId: string, direction: "up" | "down"): Promise<FormState> {
+  if (!z.object({ p: z.uuid(), q: z.uuid() }).safeParse({ p: programId, q: patternId }).success) {
+    return { error: "نمط غير معروف." };
+  }
+  const denied = await guard(programId);
+  if (denied) return denied;
+
+  const db = await createClient();
+  const { data: locked } = await db.rpc("fn_patterns_locked", { p_program_id: programId });
+  if (locked) return { error: "بدأ اختبارٌ موزَّع في البرنامج — غيّر الترتيب من «تعديل» بسببٍ يُسجَّل." };
+  const { data: pattern } = await db
+    .from("question_patterns")
+    .select("difficulty")
+    .eq("id", patternId)
+    .eq("program_id", programId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!pattern) return { error: "النمط غير موجود." };
+  const { data, error } = await db
+    .from("question_patterns")
+    .select("id, sort_order")
+    .eq("program_id", programId)
+    .eq("difficulty", pattern.difficulty)
+    .is("deleted_at", null)
+    .order("sort_order")
+    .order("created_at");
+  if (error || !(await renumber(db, "question_patterns", data ?? [], patternId, direction))) {
+    return { error: "تعذّر ترتيب النمط." };
+  }
+  examsPath(programId);
+  return EMPTY_FORM_STATE;
+}
+
+/** أرشفة نمط — تُرفض وعليه أسئلةٌ حيّة، والقاعدة تقول كم. */
+export async function archivePattern(programId: string, patternId: string): Promise<FormState> {
+  if (!z.object({ p: z.uuid(), q: z.uuid() }).safeParse({ p: programId, q: patternId }).success) {
+    return { error: "نمط غير معروف." };
+  }
+  const denied = await guard(programId);
+  if (denied) return denied;
+
+  const db = await createClient();
+  const { data, error } = await db
+    .from("question_patterns")
+    .update({ deleted_at: nowIso() })
+    .eq("id", patternId)
+    .eq("program_id", programId)
+    .is("deleted_at", null)
+    .select("id");
+  if (error) return { error: bankMessage(error, "تعذّرت أرشفة النمط.") };
+  if ((data?.length ?? 0) === 0) return { error: "تعذّرت أرشفة النمط." };
+  examsPath(programId);
+  return { notice: "أُرشف النمط." };
+}
+
+export type ParentOption = { id: string; text: string; usage: "remote" | "oral" | "both"; trackId: string | null };
+
+/** الأصول الممكنة لسؤال: أسئلة البرنامج الحيّة التي لا تتبع غيرها، بالبحث في نصّها. */
+export async function searchParents(programId: string, query: string, exceptId: string | null): Promise<ParentOption[]> {
+  if (!z.uuid().safeParse(programId).success) return [];
+  if (exceptId !== null && !z.uuid().safeParse(exceptId).success) return [];
+  if (await guard(programId)) return [];
+  const db = await createClient();
+  let q = db
+    .from("questions")
+    .select("id, text, usage, track_id")
+    .eq("program_id", programId)
+    .is("deleted_at", null)
+    .is("parent_question_id", null)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  const term = query.trim().slice(0, 100).replace(/[%_,()]/g, "");
+  if (term) q = q.ilike("text", `%${term}%`);
+  if (exceptId) q = q.neq("id", exceptId);
+  const { data } = await q;
+  return (data ?? []).map((r) => ({ id: r.id, text: r.text, usage: r.usage, trackId: r.track_id }));
 }

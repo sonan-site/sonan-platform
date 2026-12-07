@@ -4,7 +4,7 @@ import type { createClient } from "@/lib/db/server";
 type Db = Awaited<ReturnType<typeof createClient>>;
 
 /** الجداول التي تُرتَّب صفوفها بيد المستخدم — ولكلٍّ `sort_order` بلا قيد فريد. */
-type Ordered = "page_blocks" | "help_entries" | "tracks";
+type Ordered = "page_blocks" | "help_entries" | "tracks" | "question_patterns" | "deduction_criteria";
 
 /**
  * إعادة ترقيمٍ صريحة لا تبديل.
