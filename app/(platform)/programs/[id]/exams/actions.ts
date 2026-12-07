@@ -325,18 +325,22 @@ export async function addCriterion(_prev: FormState, form: FormData): Promise<Fo
   if (denied) return denied;
 
   const db = await createClient();
-  const { count } = await db
+  // بعد آخرها لا بعددها: العدد يتعادل مع الأخير بعد أي حذف (مراجعة م٥).
+  const { data: last } = await db
     .from("deduction_criteria")
-    .select("id", { count: "exact", head: true })
+    .select("sort_order")
     .eq("program_id", parsed.data.programId)
     .is("question_id", null)
-    .is("deleted_at", null);
+    .is("deleted_at", null)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   const { error } = await db.from("deduction_criteria").insert({
     program_id: parsed.data.programId,
     label: parsed.data.label,
     deduction_value: parsed.data.deductionValue,
     description: parsed.data.description,
-    sort_order: count ?? 0,
+    sort_order: (last?.sort_order ?? -1) + 1,
   });
   if (error) return { error: "تعذّرت إضافة المعيار." };
   examsPath(parsed.data.programId);
@@ -445,15 +449,21 @@ const patternSchema = z.object({
   overrideReason: z.string().trim().max(500, "السبب لا يزيد عن 500 حرف").optional(),
 });
 
-/** آخر ترتيبٍ في صعوبةٍ — النمط الجديد أو المنقول إليها يأتي بعد أنماطها. */
-async function nextOrder(db: Awaited<ReturnType<typeof createClient>>, programId: string, difficulty: string) {
-  const { count } = await db
+/**
+ * ترتيبٌ بعد آخر أنماط صعوبةٍ — النمط الجديد أو المنقول إليها يأتي بعدها.
+ * بعد أكبرها لا بعددها: العدد يتعادل مع الأخير بعد أرشفةٍ أو تعديلٍ رجعي (مراجعة م١).
+ */
+async function nextOrder(db: Awaited<ReturnType<typeof createClient>>, programId: string, difficulty: "easy" | "medium" | "hard") {
+  const { data } = await db
     .from("question_patterns")
-    .select("id", { count: "exact", head: true })
+    .select("sort_order")
     .eq("program_id", programId)
-    .eq("difficulty", difficulty as "easy" | "medium" | "hard")
-    .is("deleted_at", null);
-  return count ?? 0;
+    .eq("difficulty", difficulty)
+    .is("deleted_at", null)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.sort_order ?? -1) + 1;
 }
 
 function patternMessage(error: { code?: string; message: string }, fallback: string): string {
@@ -505,14 +515,7 @@ export async function savePattern(_prev: FormState, form: FormData): Promise<For
     .maybeSingle();
   if (!current) return { error: "النمط غير موجود." };
 
-  if (v.overrideReason) {
-    const { error } = await db.rpc("fn_override_pattern", {
-      p_pattern_id: v.patternId,
-      p_changes: { difficulty: v.difficulty, ...(v.position ? { position: v.position } : {}) } as unknown as Json,
-      p_reason: v.overrideReason,
-    });
-    if (error) return { error: bankMessage(error, "تعذّر التعديل الرجعي.") };
-  }
+  // الاسم أولاً ثم التعديل الرجعي: فإن رُفض الاسم (مكرّر) لم يُسجَّل تعديلٌ رجعي لم يُحفظ معه (مراجعة م٤).
   const moved = !v.overrideReason && current.difficulty !== v.difficulty;
   const { data, error } = await db
     .from("question_patterns")
@@ -526,6 +529,15 @@ export async function savePattern(_prev: FormState, form: FormData): Promise<For
     .select("id");
   if (error) return { error: patternMessage(error, "تعذّر حفظ النمط.") };
   if ((data?.length ?? 0) === 0) return { error: "لم يُحفظ النمط — تحقّق من صلاحيتك." };
+  if (v.overrideReason) {
+    const { error: overrideError } = await db.rpc("fn_override_pattern", {
+      p_pattern_id: v.patternId,
+      p_changes: { difficulty: v.difficulty, ...(v.position ? { position: v.position } : {}) } as unknown as Json,
+      p_reason: v.overrideReason,
+    });
+    examsPath(v.programId);
+    if (overrideError) return { error: bankMessage(overrideError, "حُفظ الاسم، وتعذّر التعديل الرجعي.") };
+  }
   examsPath(v.programId);
   return { notice: "حُفظ النمط." };
 }

@@ -82,7 +82,8 @@ export default async function ExamsPage({
       .eq("program_id", id)
       .is("question_id", null)
       .is("deleted_at", null)
-      .order("sort_order"),
+      .order("sort_order")
+      .order("created_at"),
     questionsQuery,
     db
       .from("content_units")
@@ -182,8 +183,8 @@ export default async function ExamsPage({
       ),
     ),
     parentIds.length
-      ? db.from("questions").select("id, text").in("id", parentIds)
-      : Promise.resolve({ data: [] as { id: string; text: string }[], error: null }),
+      ? db.from("questions").select("id, text, deleted_at").in("id", parentIds)
+      : Promise.resolve({ data: [] as { id: string; text: string; deleted_at: string | null }[], error: null }),
     pageRows.length
       ? db
           .from("questions")
@@ -195,7 +196,8 @@ export default async function ExamsPage({
   if (patternCounts.some((c) => c.error) || parentsResult.error || childrenResult.error) {
     return <ErrorState body="تعذّر جلب أنماط الأسئلة." />;
   }
-  const parentText = new Map((parentsResult.data ?? []).map((r) => [r.id, r.text]));
+  // الأصل المؤرشف كالغائب: تابعه لا يُسحب، وحفظه مربوطاً به يُرفض (مراجعة م٢).
+  const parentText = new Map((parentsResult.data ?? []).filter((r) => r.deleted_at === null).map((r) => [r.id, r.text]));
   const childCount = new Map<string, number>();
   for (const c of childrenResult.data ?? []) {
     if (c.parent_question_id) childCount.set(c.parent_question_id, (childCount.get(c.parent_question_id) ?? 0) + 1);

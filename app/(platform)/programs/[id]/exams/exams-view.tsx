@@ -480,6 +480,7 @@ function DifficultyFields({
   let preview: string;
   if (off) preview = "أضِف أنماط الأسئلة أولاً — بلا أنماطٍ يُسحب الاختبار بلا توزيع.";
   else if (filled.length === 0) preview = "بلا توزيع: يُسحب كما كان.";
+  else if (filled.length === 3 && sum === 100 && !(count > 0)) preview = "اكتب عدد الأسئلة لتُرى الحصص.";
   else if (quotas) preview = `${formatNumber(count)} سؤالاً ⟵ ${quotasText(quotas)}`;
   else if (filled.length === 3) preview = `المجموع ${formatNumber(sum)} — يلزم 100.`;
   else preview = "املأ النسب الثلاث.";
@@ -876,7 +877,17 @@ function PatternForm({
         hint={pattern && !locked ? "تغييرها ينقله إلى آخر أنماط صعوبته الجديدة." : undefined}
         error={f?.difficulty}
       >
-        <Select id={`${p}difficulty`} name="difficulty" value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
+        <Select
+          id={`${p}difficulty`}
+          name="difficulty"
+          value={difficulty}
+          onChange={(e) => {
+            const next = e.target.value as Difficulty;
+            setDifficulty(next);
+            // صعوبةٌ أخرى: آخر أنماطها، والعودة إلى الأصل ترجع ترتيبه.
+            setPos(String(pattern && next === pattern.difficulty ? position : groupSize(next) + 1));
+          }}
+        >
           {LEVELS.map((level) => (
             <option key={level} value={level}>
               {DIFFICULTY[level]}
@@ -1051,7 +1062,7 @@ function BankStep({
                 {c.examName} · {c.trackName}: {formatNumber(c.available)} صالحاً في نطاقٍ من {formatNumber(c.scopeUnits)} وحدة
                 — المطلوب {formatNumber(c.needed)} لكل المحاولات بلا تكرار
                 {c.available < c.needed ? ` (ينقص ${formatNumber(c.needed - c.available)})` : ""}
-                <LevelLine row={c} />
+                {patterns.length > 0 ? <LevelLine row={c} /> : null}
               </li>
             ))}
           </ul>
@@ -1255,8 +1266,10 @@ function QuestionForm({
   const [tf, setTf] = useState<"صح" | "خطأ">(
     question?.type === "true_false" && question.options.find((o) => o.correct)?.text === "خطأ" ? "خطأ" : "صح",
   );
+  // أصلٌ مؤرشف لا يُعرض مختاراً: الحفظ مربوطاً به يُرفض، فيُنبَّه ويُفكّ الربط ما لم يُختر غيره.
+  const orphan = Boolean(question?.parentId) && question?.parentText === null;
   const [parent, setParent] = useState<{ id: string; text: string } | null>(
-    question?.parentId ? { id: question.parentId, text: question.parentText ?? "(أصلٌ مؤرشف)" } : null,
+    question?.parentId && question.parentText !== null ? { id: question.parentId, text: question.parentText } : null,
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -1364,7 +1377,14 @@ function QuestionForm({
           لهذا السؤال {formatNumber(question.children)} تابع — فلا يصير تابعاً لغيره.
         </p>
       ) : (
-        <ParentPicker programId={programId} exceptId={question?.id ?? null} value={parent} onChange={setParent} />
+        <>
+          {orphan && !parent ? (
+            <p className={styles.error} role="alert">
+              أصل هذا السؤال مؤرشف، فلا يُسحب. اختر له أصلاً آخر، أو احفظه بلا أصل.
+            </p>
+          ) : null}
+          <ParentPicker programId={programId} exceptId={question?.id ?? null} value={parent} onChange={setParent} />
+        </>
       )}
       <Field id="qScore" label="الدرجة" required>
         <Input id="qScore" name="score" type="number" min={0.25} step="0.25" numeric required defaultValue={question?.score ?? 1} />
@@ -1444,10 +1464,18 @@ function ParentPicker({
   const active = !value && query.trim().length >= 2;
   useEffect(() => {
     if (!active) return;
+    // ردٌّ قديم يصل بعد الأحدث لا يستبدله.
+    let current = true;
     const timer = setTimeout(() => {
-      start(async () => setFound(await searchParents(programId, query, exceptId)));
+      start(async () => {
+        const result = await searchParents(programId, query, exceptId);
+        if (current) setFound(result);
+      });
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [active, query, programId, exceptId]);
 
   return (
