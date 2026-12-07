@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BANK_HEADERS, bankTemplateCsv, parseBankTable } from "./bank-import";
+import { BANK_HEADERS, BANK_PATTERN_HEADERS, bankTemplateCsv, parseBankTable } from "./bank-import";
 import { parseCsv } from "@/lib/plans/import";
 
 const tracks = [{ id: "t1", name: "المسار الأول" }];
@@ -110,6 +110,90 @@ describe("استيراد بنك الأسئلة", () => {
     expect(parseBankTable([["السؤال", "النوع"]], tracks)).toEqual({
       ok: false,
       errors: ["أعمدة ناقصة في الملف: رقم الوحدة، الاستعمال، الصحيح. نزّل القالب وانسخ أسئلتك فيه."],
+    });
+  });
+
+  describe("النمط والمعرّف والأصل (adr/0069)", () => {
+    const patterns = [
+      { id: "p1", name: "عزو الراوي" },
+      { id: "p2", name: "ما بعده (حديث)" },
+    ];
+    const full = [...BANK_HEADERS, ...BANK_PATTERN_HEADERS] as string[];
+    const r = (over: Record<string, string> = {}) =>
+      full.map((h) => ({ "رقم الوحدة": "1", "الاستعمال": "عن بعد", "السؤال": "سؤال", "النوع": "مفرد", "خيار 1": "أ", "خيار 2": "ب", "الصحيح": "1", ...over })[h] ?? "");
+
+    it("**قالب البرنامج ذي الأنماط يُقرأ بلا خطأ** — بأسماء أنماطه وتابعٍ يشير إلى أصله", () => {
+      const parsed = parseBankTable(parseCsv(bankTemplateCsv(patterns).replace(/^﻿/, "")), tracks, patterns);
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      expect(parsed.rows.map((x) => x.pattern_id)).toEqual(["p1", "p2", "p1", "p2", "p1"]);
+      expect(parsed.rows[0]!.ref).toBe("ا1");
+      expect(parsed.rows[4]!.parent_ref).toBe("ا1");
+    });
+
+    it("والقالب بلا أنماط بلا الأعمدة الثلاثة", () => {
+      expect(parseCsv(bankTemplateCsv().replace(/^﻿/, ""))[0]).toEqual([...BANK_HEADERS]);
+    });
+
+    it("**النمط باسمه بلا تشكيل ولا «ال»**، وفارغه بلا نمط", () => {
+      const parsed = parseBankTable([full, r({ "النمط": "ما بعدَه (حديث)" }), r()], tracks, patterns);
+      expect(parsed.ok ? parsed.rows.map((x) => x.pattern_id ?? null) : parsed.errors).toEqual(["p2", null]);
+    });
+
+    it("**الأصل يجوز بعد تابعه**، والمعرّف يُطابق بأرقامه العربية واللاتينية", () => {
+      const parsed = parseBankTable(
+        [full, r({ "الأصل": "س١" }), r({ "المعرّف": "س1" })],
+        tracks,
+        patterns,
+      );
+      expect(parsed.ok ? parsed.rows.map((x) => [x.ref ?? null, x.parent_ref ?? null]) : parsed.errors).toEqual([
+        [null, "س1"],
+        ["س1", null],
+      ]);
+    });
+
+    it("**أخطاء النمط والتبعية كلها برقم سطرها** ومرتّبةً به", () => {
+      const parsed = parseBankTable(
+        [
+          full,
+          r({ "النمط": "نمط مجهول" }),
+          r({ "المعرّف": "أ" }),
+          r({ "المعرّف": "أ" }),
+          r({ "الأصل": "ب" }),
+          r({ "المعرّف": "ج", "الأصل": "ج" }),
+          r({ "المعرّف": "د", "الأصل": "أ" }),
+          r({ "الأصل": "د" }),
+          r({ "الأصل": "أ", "الاستعمال": "كلاهما", "الجواب للمحكّم": "أ" }),
+          r({ "الأصل": "أ", "المسار": "المسار الأول" }),
+        ],
+        tracks,
+        patterns,
+      );
+      expect(parsed.ok ? [] : parsed.errors).toEqual([
+        "السطر 2: النمط «نمط مجهول» ليس في أنماط البرنامج.",
+        "السطر 4: المعرّف «أ» مكرّر — سبق في السطر 3.",
+        "السطر 5: الأصل «ب» لا يطابق معرّفاً في الملف.",
+        "السطر 6: السؤال لا يكون أصل نفسه.",
+        "السطر 8: الأصل «د» تابعٌ لغيره — التابع لا يكون أصلاً.",
+        "السطر 9: الاستعمال أوسع من أصله «أ» — كل اختبارٍ يدخله التابع يلزم أن يدخله أصله.",
+      ]);
+    });
+
+    it("والمسار: التابع في مسار أصله أو أصله عامّ", () => {
+      const t2 = [...tracks, { id: "t2", name: "المسار الثاني" }];
+      const parsed = parseBankTable(
+        [full, r({ "المعرّف": "أ", "المسار": "المسار الأول" }), r({ "الأصل": "أ", "المسار": "المسار الثاني" }), r({ "المعرّف": "ب" }), r({ "الأصل": "ب", "المسار": "المسار الثاني" })],
+        t2,
+        patterns,
+      );
+      expect(parsed.ok ? [] : parsed.errors).toEqual(["السطر 3: المسار غير مسار أصله «أ»."]);
+    });
+
+    it("**عمود النمط والبرنامج بلا أنماط** — يُقال ما يُفعل", () => {
+      const parsed = parseBankTable([full, r({ "النمط": "عزو الراوي" })], tracks);
+      expect(parsed.ok ? [] : parsed.errors).toEqual([
+        "السطر 2: البرنامج بلا أنماط — أضفها من «أنماط الأسئلة» أو أفرغ عمود النمط.",
+      ]);
     });
   });
 });

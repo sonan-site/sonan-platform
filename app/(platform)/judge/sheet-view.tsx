@@ -92,6 +92,8 @@ export function SheetView({
         </Field>
       ) : null}
 
+      <CriteriaGuide sheet={sheet} />
+
       <ol className={styles.questions}>
         {sheet.questions.map((q, i) => (
           <li key={q.id} className={`${styles.question} ${q.evaluated ? styles.evaluated : ""}`}>
@@ -104,6 +106,7 @@ export function SheetView({
                 {formatNumber(q.score)}
               </span>
             </p>
+            {q.pattern ? <p className={styles.pattern}>{q.pattern}</p> : null}
             {q.answer ? <p className={styles.answer}>{q.answer}</p> : null}
 
             <div className={styles.criteria} role="group" aria-label={`خصومات السؤال ${formatNumber(i + 1)}`}>
@@ -117,6 +120,7 @@ export function SheetView({
                     className={`${styles.chip} ${on ? styles.chipOn : ""}`}
                     disabled={pending || sheet.approved}
                     onClick={() => save(q.id, on ? q.marked.filter((x) => x !== c.id) : [...q.marked, c.id])}
+                    title={c.description ?? undefined}
                   >
                     {c.label} −{formatNumber(c.value)}
                     {c.archived ? " (مؤرشف)" : ""}
@@ -178,5 +182,29 @@ export function SheetView({
         </Button>
       </Modal>
     </div>
+  );
+}
+
+/** ما يعنيه كل معيار (`adr/0069`) — مرّةً فوق الأسئلة، لا تحت كل سؤال. */
+function CriteriaGuide({ sheet }: { sheet: JudgeSheet }) {
+  const seen = new Map<string, { label: string; description: string }>();
+  for (const q of sheet.questions) {
+    for (const c of q.criteria) {
+      if (c.description && !c.archived && !seen.has(c.id)) seen.set(c.id, { label: c.label, description: c.description });
+    }
+  }
+  if (seen.size === 0) return null;
+  return (
+    <details className={styles.guide}>
+      <summary>ما يعنيه كل معيار</summary>
+      <dl>
+        {[...seen.entries()].map(([id, c]) => (
+          <div key={id}>
+            <dt>{c.label}</dt>
+            <dd>{c.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

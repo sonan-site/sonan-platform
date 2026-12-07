@@ -5,11 +5,20 @@ import { createClient } from "@/lib/db/server";
 import { lastOpenDay, toDateInput } from "@/lib/format";
 import { authorizeRequest } from "@/lib/permissions/server";
 import { kindAllowsExams } from "@/lib/programs/kinds";
-import { ExamsView, type CoverageRow, type CriterionRow, type ExamSettings, type QuestionRow, type ResultRow } from "./exams-view";
+import {
+  ExamsView,
+  type CoverageRow,
+  type CriterionRow,
+  type ExamSettings,
+  type PatternRow,
+  type QuestionRow,
+  type ResultRow,
+} from "./exams-view";
 
 /**
  * الاختبارات وبنك الأسئلة (`adr/0048`): تعريف كل اختبار بإعداداته المخصّصة،
- * ومعايير الخصم للتحكيم، والبنك بإدخاله واستيراده. `?page=` و`?q=` للبنك.
+ * ومعايير الخصم للتحكيم، وأنماط الأسئلة بصعوبتها (`adr/0069`)، والبنك بإدخاله
+ * واستيراده. `?page=` و`?q=` للبنك.
  */
 export default async function ExamsPage({
   params,
@@ -36,7 +45,7 @@ export default async function ExamsPage({
   let questionsQuery = db
     .from("questions")
     .select(
-      "id, track_id, text, question_type, usage, score, correct_answer_text, content_units(sequence), question_options(text, is_correct, sort_order, deleted_at)",
+      "id, track_id, text, question_type, usage, score, correct_answer_text, pattern_id, parent_question_id, content_units(sequence), question_options(text, is_correct, sort_order, deleted_at)",
       { count: "exact" },
     )
     .eq("program_id", id)
@@ -45,21 +54,31 @@ export default async function ExamsPage({
     .range(from, from + DEFAULT_PAGE_SIZE - 1);
   if (search) questionsQuery = questionsQuery.ilike("text", `%${search.replace(/[%_]/g, "")}%`);
 
-  const [programResult, tracksResult, examsResult, criteriaResult, questionsResult, unitsResult, coverageResult, lockResult] =
-    await Promise.all([
+  const [
+    programResult,
+    tracksResult,
+    examsResult,
+    criteriaResult,
+    questionsResult,
+    unitsResult,
+    coverageResult,
+    lockResult,
+    patternsResult,
+    patternsLockResult,
+  ] = await Promise.all([
     db.from("programs").select("id, kind").eq("id", id).is("deleted_at", null).maybeSingle(),
     db.from("tracks").select("id, name").eq("program_id", id).is("deleted_at", null).order("sort_order"),
     db
       .from("exams")
       .select(
-        "id, name, exam_type, stage, track_id, pass_percentage, question_count, entry_percentage, prerequisite_exam_id, seconds_per_question, max_skips, max_attempts, scope_from_pct, scope_to_pct, opens_at, closes_at, eligibility_at, judge_count, award_percentage",
+        "id, name, exam_type, stage, track_id, pass_percentage, question_count, entry_percentage, prerequisite_exam_id, seconds_per_question, max_skips, max_attempts, scope_from_pct, scope_to_pct, opens_at, closes_at, eligibility_at, judge_count, award_percentage, difficulty_easy_pct, difficulty_medium_pct, difficulty_hard_pct",
       )
       .eq("program_id", id)
       .is("deleted_at", null)
       .order("created_at"),
     db
       .from("deduction_criteria")
-      .select("id, label, deduction_value")
+      .select("id, label, deduction_value, description")
       .eq("program_id", id)
       .is("question_id", null)
       .is("deleted_at", null)
@@ -76,9 +95,18 @@ export default async function ExamsPage({
     db.rpc("fn_bank_coverage", { p_program_id: id }),
     // ما بدأ من الاختبارات — إعدادات درجته مقفلة، وتغييرها تعديلٌ رجعي بسبب.
     db.rpc("fn_exam_lock_state", { p_program_id: id }),
+    db
+      .from("question_patterns")
+      .select("id, name, difficulty, sort_order")
+      .eq("program_id", id)
+      .is("deleted_at", null)
+      .order("sort_order")
+      .order("created_at"),
+    // بدأ اختبارٌ موزَّع — صعوبة النمط وترتيبه تعديلٌ رجعي بسبب.
+    db.rpc("fn_patterns_locked", { p_program_id: id }),
   ]);
 
-  if (programResult.error || tracksResult.error || examsResult.error || criteriaResult.error || questionsResult.error || coverageResult.error || lockResult.error) {
+  if (programResult.error || tracksResult.error || examsResult.error || criteriaResult.error || questionsResult.error || coverageResult.error || lockResult.error || patternsResult.error || patternsLockResult.error) {
     return <ErrorState body="تعذّر جلب الاختبارات." />;
   }
   if (!programResult.data) notFound();
@@ -108,6 +136,9 @@ export default async function ExamsPage({
     eligibilityOn: e.eligibility_at ? toDateInput(e.eligibility_at) : "",
     judgeCount: e.judge_count,
     awardPercentage: e.award_percentage === null ? null : Number(e.award_percentage),
+    easyPct: e.difficulty_easy_pct,
+    mediumPct: e.difficulty_medium_pct,
+    hardPct: e.difficulty_hard_pct,
   }));
 
   // نتائج كل اختبارٍ عن بعد — من دالةٍ تحرس الصلاحية وتشتقّ الأعلى.
@@ -134,9 +165,49 @@ export default async function ExamsPage({
     id: c.id,
     label: c.label,
     value: Number(c.deduction_value),
+    description: c.description,
   }));
 
-  const questions: QuestionRow[] = (questionsResult.data ?? []).map((row) => {
+  // عدد أسئلة كل نمط، ونصّ أصل كل تابعٍ في الصفحة، وعدد توابع كل سؤالٍ فيها.
+  const pageRows = questionsResult.data ?? [];
+  const parentIds = [...new Set(pageRows.map((r) => r.parent_question_id).filter((x): x is string => x !== null))];
+  const [patternCounts, parentsResult, childrenResult] = await Promise.all([
+    Promise.all(
+      (patternsResult.data ?? []).map((pt) =>
+        db
+          .from("questions")
+          .select("id", { count: "exact", head: true })
+          .eq("pattern_id", pt.id)
+          .is("deleted_at", null),
+      ),
+    ),
+    parentIds.length
+      ? db.from("questions").select("id, text").in("id", parentIds)
+      : Promise.resolve({ data: [] as { id: string; text: string }[], error: null }),
+    pageRows.length
+      ? db
+          .from("questions")
+          .select("parent_question_id")
+          .in("parent_question_id", pageRows.map((r) => r.id))
+          .is("deleted_at", null)
+      : Promise.resolve({ data: [] as { parent_question_id: string | null }[], error: null }),
+  ]);
+  if (patternCounts.some((c) => c.error) || parentsResult.error || childrenResult.error) {
+    return <ErrorState body="تعذّر جلب أنماط الأسئلة." />;
+  }
+  const parentText = new Map((parentsResult.data ?? []).map((r) => [r.id, r.text]));
+  const childCount = new Map<string, number>();
+  for (const c of childrenResult.data ?? []) {
+    if (c.parent_question_id) childCount.set(c.parent_question_id, (childCount.get(c.parent_question_id) ?? 0) + 1);
+  }
+  const patterns: PatternRow[] = (patternsResult.data ?? []).map((pt, i) => ({
+    id: pt.id,
+    name: pt.name,
+    difficulty: pt.difficulty,
+    questions: patternCounts[i]!.count ?? 0,
+  }));
+
+  const questions: QuestionRow[] = pageRows.map((row) => {
     const options = (row.question_options ?? [])
       .filter((o) => o.deleted_at === null)
       .sort((a, b) => a.sort_order - b.sort_order);
@@ -150,6 +221,10 @@ export default async function ExamsPage({
       answer: row.correct_answer_text,
       unit: row.content_units?.sequence ?? 0,
       options: options.map((o) => ({ text: o.text, correct: o.is_correct })),
+      patternId: row.pattern_id,
+      parentId: row.parent_question_id,
+      parentText: row.parent_question_id ? (parentText.get(row.parent_question_id) ?? null) : null,
+      children: childCount.get(row.id) ?? 0,
     };
   });
 
@@ -159,6 +234,8 @@ export default async function ExamsPage({
       tracks={tracksResult.data ?? []}
       exams={exams}
       criteria={criteria}
+      patterns={patterns}
+      patternsLocked={patternsLockResult.data === true}
       questions={questions}
       questionTotal={questionsResult.count ?? 0}
       page={page}
@@ -172,6 +249,13 @@ export default async function ExamsPage({
           scopeUnits: c.scope_units,
           available: c.available,
           needed: c.needed,
+          levels: [
+            { level: "easy", available: c.easy_available, needed: c.easy_needed },
+            { level: "medium", available: c.medium_available, needed: c.medium_needed },
+            { level: "hard", available: c.hard_available, needed: c.hard_needed },
+          ],
+          untagged: c.untagged,
+          orphans: c.orphans,
         }),
       )}
     />

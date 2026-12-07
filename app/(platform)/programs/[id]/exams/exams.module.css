@@ -103,3 +103,114 @@
 .lockNote p {
   margin: 0 0 var(--space-2);
 }
+
+/* أنماط الأسئلة وتوزيع الصعوبة والسؤال التابع — adr/0069 */
+
+.difficulty {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.difficulty:disabled {
+  opacity: 0.6;
+}
+
+.difficultyLegend {
+  padding-inline: var(--space-1);
+  font-weight: var(--weight-bold);
+}
+
+.difficultyHint {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: normal;
+}
+
+.pcts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.difficultyPreview {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.patternGroup {
+  margin-block-end: var(--space-4);
+}
+
+.patternGroupTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+}
+
+.tag {
+  display: inline-block;
+  margin-inline-end: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.levelLine {
+  display: block;
+  color: var(--color-text-muted);
+}
+
+.levelLine a {
+  color: inherit;
+}
+
+.parent {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.parentChosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.parentList {
+  display: grid;
+  gap: var(--space-1);
+  max-block-size: 14rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.parentOption {
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.parentOption:hover {
+  background: var(--color-accent-subtle);
+}
+
+.parentOption:active {
+  transform: scale(0.99);
+}

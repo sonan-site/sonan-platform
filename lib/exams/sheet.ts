@@ -4,13 +4,15 @@
  */
 
 /** `archived`: مؤرشفٌ بقي ظاهراً لأنه معلَّمٌ عليه — لا خصمٌ خفي (الهجرة ٠٨٧). */
-export type SheetCriterion = { id: string; label: string; value: number; archived: boolean };
+export type SheetCriterion = { id: string; label: string; value: number; archived: boolean; description: string | null };
 
 export type SheetQuestion = {
   id: string;
   text: string;
   answer: string;
   score: number;
+  /** اسم نمط السؤال (`adr/0069`) — يصف المطلوب منه، لا صعوبته. */
+  pattern: string | null;
   evaluated: boolean;
   marked: string[];
   criteria: SheetCriterion[];
@@ -44,6 +46,7 @@ export function parseSheet(raw: unknown): JudgeSheet {
       text: String(q.text ?? ""),
       answer: String(q.answer ?? ""),
       score: num(q.score),
+      pattern: typeof q.pattern === "string" && q.pattern !== "" ? q.pattern : null,
       evaluated: q.evaluated === true,
       marked: Array.isArray(q.marked) ? (q.marked as unknown[]).map(String) : [],
       criteria: Array.isArray(q.criteria)
@@ -52,6 +55,7 @@ export function parseSheet(raw: unknown): JudgeSheet {
             label: String(c.label ?? ""),
             value: num(c.value),
             archived: c.archived === true,
+            description: typeof c.description === "string" && c.description !== "" ? c.description : null,
           }))
         : [],
     })),

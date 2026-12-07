@@ -14,6 +14,10 @@ import { normalizeName } from "@/lib/plans/import";
  *
  * يُخرج صفوفاً بصيغة `fn_save_question`، وكل خطأ برقم سطره في الملف (١ العناوين).
  * والقاعدة تُعيد الفحص كلّه — هذا لأن يرى المُعِدّ أخطاءه كلها مرّة، لا أولها.
+ *
+ * **والنمط والأصل اختياريان** (`adr/0069`): النمط باسمه من أنماط البرنامج، والأصل
+ * بمعرّفٍ يكتبه المُعِدّ في الملف نفسه لا برقم سطر — فالفرز في Excel يغيّر الأرقام
+ * بصمت. والقالب القديم بلا الأعمدة الثلاثة مقبول.
  */
 
 export type BankUsage = "remote" | "oral" | "both";
@@ -28,7 +32,17 @@ export type BankRow = {
   answer: string;
   tf_answer?: "صح" | "خطأ";
   options: { text: string; correct: boolean }[];
+  /** نمط السؤال (`adr/0069`)؛ فارغ = بلا نمط. */
+  pattern_id?: string | null;
+  /** أصل السؤال التابع — من نموذج السؤال. والملف يشير إليه بـ`parent_ref`. */
+  parent_question_id?: string | null;
+  /** معرّف السؤال في الملف، ليُشار إليه أصلاً. */
+  ref?: string;
+  /** معرّف أصله في الملف. */
+  parent_ref?: string;
 };
+
+export type BankPattern = { id: string; name: string };
 
 export type BankImport = { ok: true; rows: BankRow[] } | { ok: false; errors: string[] };
 
@@ -48,6 +62,9 @@ export const BANK_HEADERS = [
   "الصحيح",
 ] as const;
 
+/** أعمدة الأنماط والتبعية — اختيارية، ويضيفها القالب متى كانت للبرنامج أنماط. */
+export const BANK_PATTERN_HEADERS = ["النمط", "المعرّف", "الأصل"] as const;
+
 const USAGES: Record<string, BankUsage> = {
   [normalizeName("عن بعد")]: "remote",
   [normalizeName("شفهي")]: "oral",
@@ -64,8 +81,9 @@ const TYPES: Record<string, BankRow["type"]> = {
 /**
  * قالبٌ بأمثلة الاستعمالات الثلاثة — CSV بترميز UTF-8 مع BOM ليفتحه Excel عربياً.
  * والمثال نفسه يشرح القاعدة: «كلاهما» نصّه يقوم وحده، والشفهي بلا خيارات.
+ * وللبرنامج ذي الأنماط: أعمدة النمط والمعرّف والأصل، بأسماء أنماطه، ومثال تابعٍ يشير إلى أصله.
  */
-export function bankTemplateCsv(): string {
+export function bankTemplateCsv(patterns: { name: string }[] = []): string {
   const example = [
     ["", "1", "عن بعد", "من راوي حديث «إنما الأعمال بالنيات»؟", "مفرد", "1", "",
       "عمر بن الخطاب", "أبو هريرة", "ابن عباس", "", "", "", "1"],
@@ -75,11 +93,29 @@ export function bankTemplateCsv(): string {
     ["", "1", "شفهي", "سمّع حديث «إنما الأعمال بالنيات» كاملاً.", "مفتوح", "1",
       "عن عمر بن الخطاب رضي الله عنه قال: سمعت رسول الله ﷺ يقول: إنما الأعمال بالنيات…", "", "", "", "", "", "", ""],
   ];
+  let head: readonly string[] = BANK_HEADERS;
+  let rows = example;
+  if (patterns.length > 0) {
+    head = [...BANK_HEADERS, ...BANK_PATTERN_HEADERS];
+    const name = (i: number) => patterns[i % patterns.length]!.name;
+    rows = [
+      [...example[0]!, name(0), "أ1", ""],
+      [...example[1]!, name(1), "", ""],
+      [...example[2]!, name(2), "", ""],
+      [...example[3]!, name(3), "", ""],
+      ["", "1", "عن بعد", "ومن روى الحديث عنه؟", "مفرد", "1", "",
+        "علقمة بن وقاص", "الأسود بن يزيد", "", "", "", "", "1", name(0), "", "أ1"],
+    ];
+  }
   const quote = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  return "﻿" + [BANK_HEADERS as readonly string[], ...example].map((r) => r.map(quote).join(",")).join("\r\n");
+  return "\ufeff" + [head, ...rows].map((r) => r.map(quote).join(",")).join("\r\n");
 }
 
-export function parseBankTable(table: string[][], tracks: { id: string; name: string }[]): BankImport {
+export function parseBankTable(
+  table: string[][],
+  tracks: { id: string; name: string }[],
+  patterns: BankPattern[] = [],
+): BankImport {
   const [head, ...body] = table;
   if (!head) return { ok: false, errors: ["الملف فارغ."] };
 
@@ -99,6 +135,8 @@ export function parseBankTable(table: string[][], tracks: { id: string; name: st
 
   const rows: BankRow[] = [];
   const errors: string[] = [];
+  /** سطر كل صفٍّ مقبول ونصّا معرّفه وأصله كما كُتبا — لفحص التبعية بعد قراءة الملف كله. */
+  const lines: { line: number; ref: string; parent: string }[] = [];
 
   body.forEach((row, i) => {
     if (row.every((c) => String(c ?? "").trim() === "")) return;
@@ -112,6 +150,26 @@ export function parseBankTable(table: string[][], tracks: { id: string; name: st
       if (!track) return fail(`المسار «${trackName}» ليس في البرنامج.`);
       trackId = track.id;
     }
+
+    let patternId: string | null = null;
+    const patternName = cell(row, "النمط");
+    if (patternName) {
+      if (patterns.length === 0) return fail("البرنامج بلا أنماط — أضفها من «أنماط الأسئلة» أو أفرغ عمود النمط.");
+      const pattern = patterns.find((p) => normalizeName(p.name) === normalizeName(patternName));
+      if (!pattern) return fail(`النمط «${patternName}» ليس في أنماط البرنامج.`);
+      patternId = pattern.id;
+    }
+    const ref = cell(row, "المعرّف");
+    const parent = cell(row, "الأصل");
+    const link = {
+      ...(patternId ? { pattern_id: patternId } : {}),
+      ...(ref ? { ref: normalizeName(ref) } : {}),
+      ...(parent ? { parent_ref: normalizeName(parent) } : {}),
+    };
+    const push = (r: BankRow) => {
+      rows.push({ ...r, ...link });
+      lines.push({ line, ref, parent });
+    };
 
     const unit = Number(cell(row, "رقم الوحدة"));
     if (!Number.isInteger(unit) || unit < 1) return fail("رقم الوحدة عددٌ صحيح من 1.");
@@ -129,7 +187,7 @@ export function parseBankTable(table: string[][], tracks: { id: string; name: st
       const scoreText = cell(row, "الدرجة");
       const score = scoreText === "" ? 1 : Number(scoreText);
       if (!(score > 0)) return fail("الدرجة عددٌ موجب.");
-      rows.push({ track_id: trackId, usage, unit_sequence: unit, text, type: "open", score, answer, options: [] });
+      push({ track_id: trackId, usage, unit_sequence: unit, text, type: "open", score, answer, options: [] });
       return;
     }
 
@@ -147,7 +205,7 @@ export function parseBankTable(table: string[][], tracks: { id: string; name: st
     if (type === "true_false") {
       const tf = normalizeName(correct) === normalizeName("صح") ? "صح" : normalizeName(correct) === normalizeName("خطأ") ? "خطأ" : null;
       if (!tf) return fail("الصحيح في صح وخطأ: «صح» أو «خطأ».");
-      rows.push({ ...base, tf_answer: tf, options: [] });
+      push({ ...base, tf_answer: tf, options: [] });
       return;
     }
 
@@ -161,13 +219,52 @@ export function parseBankTable(table: string[][], tracks: { id: string; name: st
     }
     if (type === "single" && picks.length !== 1) return fail("المفرد له جوابٌ صحيح واحد.");
 
-    rows.push({ ...base, options: filled.map((o) => ({ text: o.t, correct: picks.includes(o.k) })) });
+    push({ ...base, options: filled.map((o) => ({ text: o.t, correct: picks.includes(o.k) })) });
   });
 
+  linkErrors(rows, lines).forEach((e) => errors.push(e));
+
   if (errors.length) {
+    errors.sort((a, b) => lineOf(a) - lineOf(b));
     const more = errors.length > MAX_ERRORS ? [`و${errors.length - MAX_ERRORS} أخطاء أخرى.`] : [];
     return { ok: false, errors: [...errors.slice(0, MAX_ERRORS), ...more] };
   }
   if (rows.length === 0) return { ok: false, errors: ["لا أسئلة في الملف."] };
   return { ok: true, rows };
+}
+
+const lineOf = (error: string) => Number(/^السطر (\d+)/.exec(error)?.[1] ?? 0);
+
+/** استعمال التابع داخل استعمال أصله: ما يدخل اختباراً يدخله أصله. */
+const WITHIN: Record<BankUsage, BankUsage[]> = { remote: ["remote", "both"], oral: ["oral", "both"], both: ["both"] };
+
+/**
+ * فحص التبعية على الملف كله: المعرّف فريد، والأصل معرّفٌ في الملف لا يتبع غيره،
+ * واستعمال التابع ومساره داخل أصله. والأصل يجوز قبل تابعه أو بعده.
+ */
+function linkErrors(rows: BankRow[], lines: { line: number; ref: string; parent: string }[]): string[] {
+  const errors: string[] = [];
+  const byRef = new Map<string, number>();
+  rows.forEach((r, i) => {
+    if (!r.ref) return;
+    const first = byRef.get(r.ref);
+    if (first !== undefined) {
+      errors.push(`السطر ${lines[i]!.line}: المعرّف «${lines[i]!.ref}» مكرّر — سبق في السطر ${lines[first]!.line}.`);
+    } else byRef.set(r.ref, i);
+  });
+  rows.forEach((r, i) => {
+    if (!r.parent_ref) return;
+    const { line, parent } = lines[i]!;
+    const fail = (message: string) => errors.push(`السطر ${line}: ${message}`);
+    if (r.ref === r.parent_ref) return fail("السؤال لا يكون أصل نفسه.");
+    const p = byRef.get(r.parent_ref);
+    if (p === undefined) return fail(`الأصل «${parent}» لا يطابق معرّفاً في الملف.`);
+    const origin = rows[p]!;
+    if (origin.parent_ref) return fail(`الأصل «${parent}» تابعٌ لغيره — التابع لا يكون أصلاً.`);
+    if (!WITHIN[r.usage].includes(origin.usage)) {
+      return fail(`الاستعمال أوسع من أصله «${parent}» — كل اختبارٍ يدخله التابع يلزم أن يدخله أصله.`);
+    }
+    if (origin.track_id !== null && origin.track_id !== r.track_id) return fail(`المسار غير مسار أصله «${parent}».`);
+  });
+  return errors;
 }
