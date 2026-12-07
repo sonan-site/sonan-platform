@@ -207,8 +207,10 @@ begin
     if new.parent_question_id = new.id then
       raise exception 'السؤال لا يكون أصل نفسه' using errcode = '23514';
     end if;
+    -- قفلٌ مشترك على الأصل: لا يصير تابعاً في معاملةٍ متزامنة فينشأ عمقان.
     select * into p from public.questions
-    where id = new.parent_question_id and program_id = new.program_id and deleted_at is null;
+    where id = new.parent_question_id and program_id = new.program_id and deleted_at is null
+    for share;
     if p.id is null then
       raise exception 'السؤال الأصل غير موجود في البنك' using errcode = '23514';
     end if;
@@ -335,14 +337,18 @@ begin
   ) on commit drop;
   truncate pg_temp.draw_pool;
 
+  -- ترتيب النمط داخل صعوبته كما تعرضه الشاشة: sort_order ثم الأقدم — فالتعادل لا يُكسر بالمعرّف.
   insert into pg_temp.draw_pool (id, pattern, lvl, prank, parent, seen, rnd)
   select q.id, p.id,
          case p.difficulty when 'easy' then 1 when 'medium' then 2 when 'hard' then 3 end,
-         p.sort_order, q.parent_question_id,
+         p.rk, q.parent_question_id,
          case when p_least_seen then coalesce(s.n, 0) else 0 end, random()
   from public.fn_exam_pool(p_exam_id, p_participant_id, coalesce(p_exclude, '{}')) x
   join public.questions q on q.id = x
-  left join public.question_patterns p on p.id = q.pattern_id and p.deleted_at is null
+  left join (select qp.id, qp.difficulty,
+                    row_number() over (partition by qp.difficulty order by qp.sort_order, qp.created_at, qp.id)::int as rk
+             from public.question_patterns qp
+             where qp.program_id = e.program_id and qp.deleted_at is null) p on p.id = q.pattern_id
   left join public.fn_exam_seen(p_exam_id, p_participant_id) s on p_least_seen and s.question_id = x;
 
   -- التابع لا يبقى إلا مع أصله في المجمَّع: حيّاً، وفي النطاق، وصالحاً للاستعمال، وغير مستبعَد.
@@ -443,11 +449,19 @@ begin
 
   -- هـ · التابع يحلّ محلّ آخر ما اختير في مستواه (من نمطه أولاً)، فلا تتغيّر أعداد المستويات،
   -- ولا يُقدَّم أكثر ظهوراً على أقلّ منه. فإن لم يوجد مستبدَل جاء الأصل وحده.
+  -- والورقة الناقصة يُضاف إليها التابع بلا إزاحة: الإزاحة فيها تُسقط سؤالاً لا يعود (مراجعة ح٢).
   for r in select p.id from pg_temp.draw_pool p
            where p.picked and exists (select 1 from pg_temp.draw_pool x where x.parent = p.id and not x.picked)
            order by p.seq loop
+    -- قائمة الحلقة تُقرأ مرّة عند فتحها: أصلٌ أُزيح بعدها لا يأتي تابعه (مراجعة ح١).
+    continue when not exists (select 1 from pg_temp.draw_pool where id = r.id and picked);
     for c in select id, pattern, lvl, seen from pg_temp.draw_pool
              where parent = r.id and not picked order by seen, rnd loop
+      if (select count(*) from pg_temp.draw_pool where picked) < p_n then
+        v_seq := v_seq + 1;
+        update pg_temp.draw_pool set picked = true, seq = v_seq where id = c.id;
+        continue;
+      end if;
       v_repl := null;
       select d.id into v_repl from pg_temp.draw_pool d
       where d.picked and d.parent is null and d.id <> r.id
@@ -798,7 +812,10 @@ begin
     update public.questions
        set track_id = v_track, content_unit_id = v_unit, text = btrim(p_q ->> 'text'),
            question_type = v_type, usage = v_usage, score = coalesce(nullif(p_q ->> 'score', '')::numeric, 1),
-           correct_answer_text = v_answer, pattern_id = v_pattern, parent_question_id = v_parent
+           correct_answer_text = v_answer,
+           -- المفتاح الغائب يُبقي القيمة: واجهةٌ أقدم لا تعرف النمط والأصل لا تمحوهما بصمت (مراجعة م٦).
+           pattern_id = case when p_q ? 'pattern_id' then v_pattern else pattern_id end,
+           parent_question_id = case when p_q ? 'parent_question_id' then v_parent else parent_question_id end
      where id = p_question_id and program_id = p_program_id and deleted_at is null
     returning id into v_id;
     if v_id is null then
@@ -1158,7 +1175,7 @@ begin
         'criteria', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'label', c.label, 'value', c.deduction_value,
                                                                   'description', c.description,
                                                                   'archived', c.deleted_at is not null)
-                                               order by c.question_id nulls first, c.sort_order), '[]'::jsonb)
+                                               order by c.question_id nulls first, c.sort_order, c.created_at), '[]'::jsonb)
                      from public.deduction_criteria c
                      where c.program_id = v_prog and (c.question_id is null or c.question_id = q.id)
                        and (c.deleted_at is null

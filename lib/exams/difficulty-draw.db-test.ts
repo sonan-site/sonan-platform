@@ -430,6 +430,70 @@ describe("السؤال التابع", () => {
     });
   });
 
+  /** كل تابعٍ في الورقة بعد أصله مباشرة، ولا مكرّر، وعددها كامل. */
+  function expectChained(ids: string[], parentOf: Map<string, string>, n: number) {
+    expect(ids).toHaveLength(n);
+    expect(new Set(ids).size).toBe(n);
+    ids.forEach((q, i) => {
+      const p = parentOf.get(q);
+      if (p) expect(ids[i - 1]).toBe(p);
+    });
+  }
+
+  it("**التابع من نمط أصوله** لا يُزيح أصلاً ينتظر تابعه (مراجعة ح١)", async () => {
+    await scenario(async () => {
+      const parentOf = new Map<string, string>();
+      const parents = (
+        await db.query(`select id from public.questions where pattern_id = $1 and deleted_at is null`, [pattern.get("M3")])
+      ).rows.map((r) => r.id as string);
+      for (const [i, p] of parents.entries()) {
+        parentOf.set(await addQuestion("M3", ((i * 5) % 60) + 1, { parent_question_id: p, text: `تابع نمطه ${i}` }), p);
+      }
+      for (let k = 0; k < 40; k++) {
+        const ids = await paper(20);
+        expectChained(ids, parentOf, 20);
+        expect(byLevel(ids)).toEqual([4, 10, 6]);
+      }
+    });
+  });
+
+  it("**بلا توزيع، والأصول كلها لها توابع**: لا تابع بلا أصله (مراجعة ح١)", async () => {
+    await scenario(async () => {
+      await db.query(`update public.questions set deleted_at = now() where program_id = $1`, [programId]);
+      await db.query(
+        `update public.exams set difficulty_easy_pct = null, difficulty_medium_pct = null, difficulty_hard_pct = null where id = $1`,
+        [examId],
+      );
+      const parentOf = new Map<string, string>();
+      for (let i = 0; i < 3; i++) {
+        const p = await addQuestion("M2", i + 1, { text: `أصل ${i}` });
+        parentOf.set(await addQuestion("M2", i + 1, { parent_question_id: p, text: `تابعه ${i}` }), p);
+      }
+      for (let k = 0; k < 30; k++) expectChained(await paper(3), parentOf, 3);
+    });
+  });
+
+  it("**ورقةٌ ناقصة** يُضاف إليها التابع بلا إزاحة: أصلٌ وتابعه وسؤالٌ ثالث تكفي ثلاثة (مراجعة ح٢)", async () => {
+    await scenario(async () => {
+      await db.query(`update public.questions set deleted_at = now() where program_id = $1`, [programId]);
+      const p = await addQuestion("M2", 1, { text: "الأصل" });
+      const c = await addQuestion("M2", 1, { parent_question_id: p, text: "التابع" });
+      const x = await addQuestion("M2", 2, { text: "الثالث" });
+      const parentOf = new Map([[c, p]]);
+      for (const pcts of [[20, 50, 30], [null, null, null]]) {
+        await db.query(
+          `update public.exams set difficulty_easy_pct = $2, difficulty_medium_pct = $3, difficulty_hard_pct = $4 where id = $1`,
+          [examId, ...pcts],
+        );
+        for (let k = 0; k < 10; k++) {
+          const ids = await paper(3);
+          expectChained(ids, parentOf, 3);
+          expect(new Set(ids)).toEqual(new Set([p, c, x]));
+        }
+      }
+    });
+  });
+
   it("**تخطّي الأصل يُبدل تابعه معه**: تخطٍّ واحد، والتابع المُبدَل لا يُعدّ ظهوراً", async () => {
     await scenario(async () => {
       const parentOf = await withChildren();
