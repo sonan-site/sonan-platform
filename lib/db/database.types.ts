@@ -1212,6 +1212,7 @@ export type Database = {
           created_at: string
           deduction_value: number
           deleted_at: string | null
+          description: string | null
           id: string
           label: string
           program_id: string
@@ -1224,6 +1225,7 @@ export type Database = {
           created_at?: string
           deduction_value: number
           deleted_at?: string | null
+          description?: string | null
           id?: string
           label: string
           program_id: string
@@ -1235,6 +1237,7 @@ export type Database = {
           created_at?: string
           deduction_value?: number
           deleted_at?: string | null
+          description?: string | null
           id?: string
           label?: string
           program_id?: string
@@ -1720,6 +1723,9 @@ export type Database = {
           closes_at: string | null
           created_at: string
           deleted_at: string | null
+          difficulty_easy_pct: number | null
+          difficulty_hard_pct: number | null
+          difficulty_medium_pct: number | null
           eligibility_at: string | null
           entry_percentage: number | null
           exam_type: Database["public"]["Enums"]["exam_type"]
@@ -1747,6 +1753,9 @@ export type Database = {
           closes_at?: string | null
           created_at?: string
           deleted_at?: string | null
+          difficulty_easy_pct?: number | null
+          difficulty_hard_pct?: number | null
+          difficulty_medium_pct?: number | null
           eligibility_at?: string | null
           entry_percentage?: number | null
           exam_type: Database["public"]["Enums"]["exam_type"]
@@ -1773,6 +1782,9 @@ export type Database = {
           closes_at?: string | null
           created_at?: string
           deleted_at?: string | null
+          difficulty_easy_pct?: number | null
+          difficulty_hard_pct?: number | null
+          difficulty_medium_pct?: number | null
           eligibility_at?: string | null
           entry_percentage?: number | null
           exam_type?: Database["public"]["Enums"]["exam_type"]
@@ -2880,6 +2892,48 @@ export type Database = {
           },
         ]
       }
+      question_patterns: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          difficulty: Database["public"]["Enums"]["question_difficulty"]
+          id: string
+          name: string
+          program_id: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          difficulty: Database["public"]["Enums"]["question_difficulty"]
+          id?: string
+          name: string
+          program_id: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          difficulty?: Database["public"]["Enums"]["question_difficulty"]
+          id?: string
+          name?: string
+          program_id?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "question_patterns_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       questions: {
         Row: {
           content_unit_id: string
@@ -2887,6 +2941,8 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          parent_question_id: string | null
+          pattern_id: string | null
           program_id: string
           question_type: Database["public"]["Enums"]["question_type"]
           score: number
@@ -2902,6 +2958,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          parent_question_id?: string | null
+          pattern_id?: string | null
           program_id: string
           question_type: Database["public"]["Enums"]["question_type"]
           score?: number
@@ -2916,6 +2974,8 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          parent_question_id?: string | null
+          pattern_id?: string | null
           program_id?: string
           question_type?: Database["public"]["Enums"]["question_type"]
           score?: number
@@ -2925,6 +2985,20 @@ export type Database = {
           usage?: Database["public"]["Enums"]["question_usage"]
         }
         Relationships: [
+          {
+            foreignKeyName: "fk_questions_parent"
+            columns: ["parent_question_id", "program_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id", "program_id"]
+          },
+          {
+            foreignKeyName: "fk_questions_pattern"
+            columns: ["pattern_id", "program_id"]
+            isOneToOne: false
+            referencedRelation: "question_patterns"
+            referencedColumns: ["id", "program_id"]
+          },
           {
             foreignKeyName: "questions_content_unit_id_program_id_fkey"
             columns: ["content_unit_id", "program_id"]
@@ -4093,12 +4167,20 @@ export type Database = {
         Args: { p_program_id: string }
         Returns: {
           available: number
+          easy_available: number
+          easy_needed: number
           exam_id: string
           exam_name: string
+          hard_available: number
+          hard_needed: number
+          medium_available: number
+          medium_needed: number
           needed: number
+          orphans: number
           scope_units: number
           track_id: string
           track_name: string
+          untagged: number
         }[]
       }
       fn_book_slot: {
@@ -4302,6 +4384,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      fn_difficulty_quotas: {
+        Args: { p_easy: number; p_hard: number; p_medium: number; p_n: number }
+        Returns: number[]
+      }
       fn_distribute_participants: {
         Args: { p_exam_id: string; p_limit?: number }
         Returns: {
@@ -4320,6 +4406,17 @@ export type Database = {
       }
       fn_draw_oral: {
         Args: { p_exam_id: string; p_participant_id: string }
+        Returns: string[]
+      }
+      fn_draw_paper: {
+        Args: {
+          p_exam_id: string
+          p_exclude: string[]
+          p_least_seen: boolean
+          p_like: string
+          p_n: number
+          p_participant_id: string
+        }
         Returns: string[]
       }
       fn_due_days_at: {
@@ -4449,6 +4546,7 @@ export type Database = {
           question_id: string
         }[]
       }
+      fn_exam_started: { Args: { p_exam_id: string }; Returns: boolean }
       fn_export_accounts: {
         Args: {
           p_desc?: boolean
@@ -4886,6 +4984,10 @@ export type Database = {
         Args: { p_changes: Json; p_exam_id: string; p_reason: string }
         Returns: undefined
       }
+      fn_override_pattern: {
+        Args: { p_changes: Json; p_pattern_id: string; p_reason: string }
+        Returns: undefined
+      }
       fn_participant_duties: {
         Args: { p_participant_id: string }
         Returns: {
@@ -4912,6 +5014,7 @@ export type Database = {
           track_name: string
         }[]
       }
+      fn_patterns_locked: { Args: { p_program_id: string }; Returns: boolean }
       fn_pending_invites: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -5712,6 +5815,7 @@ export type Database = {
       program_status: "draft" | "published" | "closed"
       progress_measure: "units" | "days"
       publish_status: "draft" | "published"
+      question_difficulty: "easy" | "medium" | "hard"
       question_type: "single" | "multiple" | "true_false" | "open"
       question_usage: "remote" | "oral" | "both"
       request_status: "pending" | "approved" | "rejected"
@@ -5881,6 +5985,7 @@ export const Constants = {
       program_status: ["draft", "published", "closed"],
       progress_measure: ["units", "days"],
       publish_status: ["draft", "published"],
+      question_difficulty: ["easy", "medium", "hard"],
       question_type: ["single", "multiple", "true_false", "open"],
       question_usage: ["remote", "oral", "both"],
       request_status: ["pending", "approved", "rejected"],

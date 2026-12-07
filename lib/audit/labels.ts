@@ -28,6 +28,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   exam_sorting_applied: "حسم الفرز للاختبار النهائي",
   evaluation_reopened: "إعادة فتح تقييم محكّم",
   exam_settings_changed: "تعديل إعدادات اختبار",
+  question_pattern_changed: "تعديل نمط أسئلة",
   qualification_corrected: "تصحيح فرز مشارك",
   session_judge_removed: "إخراج محكّم من لجنة",
   evaluation_marked: "تقييم محكّم لسؤال",
