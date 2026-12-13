@@ -47,6 +47,9 @@ export type BankPattern = { id: string; name: string };
 export type BankImport = { ok: true; rows: BankRow[] } | { ok: false; errors: string[] };
 
 const MAX_OPTIONS = 6;
+/** حدّا الخيار والجواب كما في القاعدة (adr/0070): باقي الحديث كاملاً، وأحاديث السؤال كلها. */
+export const OPTION_MAX = 2000;
+export const ANSWER_MAX = 6000;
 const MAX_ERRORS = 20;
 
 /** عناوين القالب بترتيبه — والقالب المنزَّل يُبنى منها. */
@@ -182,6 +185,9 @@ export function parseBankTable(
 
     const answer = cell(row, "الجواب للمحكّم");
     if (usage !== "remote" && answer.length === 0) return fail("الجواب للمحكّم مطلوب لما يدخل الشفهي.");
+    if (answer.length > ANSWER_MAX) {
+      return fail(`الجواب للمحكّم ${ANSWER_MAX} حرف فأقل — طوله ${answer.length}.`);
+    }
 
     if (usage === "oral") {
       const scoreText = cell(row, "الدرجة");
@@ -212,6 +218,8 @@ export function parseBankTable(
     const options = Array.from({ length: MAX_OPTIONS }, (_, k) => cell(row, `خيار ${k + 1}`));
     const filled = options.map((t, k) => ({ t, k: k + 1 })).filter((o) => o.t !== "");
     if (filled.length < 2) return fail("خياران على الأقل.");
+    const long = filled.find((o) => o.t.length > OPTION_MAX);
+    if (long) return fail(`خيار ${long.k} ${OPTION_MAX} حرف فأقل — طوله ${long.t.length}.`);
 
     const picks = correct.split(/[,،\s]+/).filter(Boolean).map(Number);
     if (picks.length === 0 || picks.some((p) => !filled.some((o) => o.k === p))) {

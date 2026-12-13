@@ -55,6 +55,21 @@ describe("استيراد بنك الأسئلة", () => {
     });
   });
 
+  it("**حدّا الخيار والجواب** (adr/0070): ٢٠٠٠ و٦٠٠٠ يُقبلان، وما فوقهما يُرفض برسالته", () => {
+    const ok = parseBankTable([head, remote({ "خيار 1": "ب".repeat(2000), "الجواب للمحكّم": "ج".repeat(6000) })], tracks);
+    expect(ok.ok).toBe(true);
+    const bad = parseBankTable(
+      [head, remote({ "خيار 2": "ب".repeat(2001) }), remote({ "الجواب للمحكّم": "ج".repeat(6001) })],
+      tracks,
+    );
+    expect(bad.ok).toBe(false);
+    if (bad.ok) return;
+    expect(bad.errors).toEqual([
+      "السطر 2: خيار 2 2000 حرف فأقل — طوله 2001.",
+      "السطر 3: الجواب للمحكّم 6000 حرف فأقل — طوله 6001.",
+    ]);
+  });
+
   it("**الأخطاء كلها برقم سطرها** — لا أولها وحده", () => {
     const parsed = parseBankTable(
       [

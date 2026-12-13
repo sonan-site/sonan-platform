@@ -7,7 +7,7 @@ import { createClient } from "@/lib/db/server";
 import { nowIso, riyadhDayEnd, riyadhDayStart } from "@/lib/format";
 import { authorizeRequest } from "@/lib/permissions/server";
 import { renumber } from "@/lib/programs/reorder";
-import type { BankRow } from "@/lib/exams/bank-import";
+import { ANSWER_MAX, OPTION_MAX, type BankRow } from "@/lib/exams/bank-import";
 import type { Json } from "@/lib/db/database.types";
 
 /**
@@ -228,9 +228,11 @@ const questionSchema = z.object({
   text: z.string().trim().min(3).max(1000),
   type: z.enum(["single", "multiple", "true_false", "open"]),
   score: z.number().positive().max(1000),
-  answer: z.string().max(2000),
+  answer: z.string().max(ANSWER_MAX, `الجواب للمحكّم ${ANSWER_MAX} حرف فأقل.`),
   tf_answer: z.enum(["صح", "خطأ"]).optional(),
-  options: z.array(z.object({ text: z.string().max(300), correct: z.boolean() })).max(6),
+  options: z
+    .array(z.object({ text: z.string().max(OPTION_MAX, `نص الخيار ${OPTION_MAX} حرف فأقل.`), correct: z.boolean() }))
+    .max(6),
   // adr/0069: النمط والأصل اختياريان، والملف يشير إلى الأصل بمعرّفٍ فيه.
   pattern_id: z.uuid().nullable().optional(),
   parent_question_id: z.uuid().nullable().optional(),
@@ -246,7 +248,8 @@ export async function saveQuestion(
 ): Promise<FormState> {
   const ids = z.object({ programId: z.uuid(), questionId: z.uuid().nullable() }).safeParse({ programId, questionId });
   const parsed = questionSchema.safeParse(question);
-  if (!ids.success || !parsed.success) return { error: "بيانات السؤال غير مكتملة." };
+  if (!ids.success) return { error: "بيانات السؤال غير مكتملة." };
+  if (!parsed.success) return { error: parsed.error.issues.find((i) => /[؀-ۿ]/.test(i.message))?.message ?? "بيانات السؤال غير مكتملة." };
   const denied = await guard(programId);
   if (denied) return denied;
 

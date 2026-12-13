@@ -159,6 +159,7 @@ export default async function ExamsPage({
       open: r.open_attempt,
       bestPercent: r.best_percent === null ? null : Number(r.best_percent),
       passed: r.passed,
+      textsOpened: r.texts_opened,
     })),
   );
 

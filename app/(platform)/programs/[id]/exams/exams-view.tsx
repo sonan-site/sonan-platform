@@ -10,6 +10,7 @@ import { Button, Field, FormActions, Input, Select, Textarea } from "@/component
 import { Modal } from "@/components/shared/modal";
 import { Messages, Muted, Step, StepForm, TabHead } from "@/components/shared/steps";
 import { EMPTY_FORM_STATE } from "@/lib/auth/form-state";
+import { durationText } from "@/lib/exams/attempt";
 import { bankTemplateCsv, parseBankTable, type BankRow, type BankUsage } from "@/lib/exams/bank-import";
 import { difficultyQuotas } from "@/lib/exams/difficulty";
 import { formatNumber } from "@/lib/format";
@@ -111,6 +112,8 @@ export type ResultRow = {
   open: boolean;
   bestPercent: number | null;
   passed: boolean;
+  /** أسئلةٌ فُتح نصها في أعلى محاولة (adr/0070). */
+  textsOpened: number;
 };
 
 type Track = { id: string; name: string };
@@ -186,7 +189,10 @@ function settingsSummary(e: ExamSettings, exams: ExamSettings[]): string {
   const pre = exams.find((x) => x.id === e.prerequisiteExamId);
   if (pre) parts.push(`بعد اجتياز «${pre.name}»`);
   if (e.examType === "remote") {
-    parts.push(`${formatNumber(e.secondsPerQuestion ?? 0)} ثانية للسؤال`, `${formatNumber(e.maxAttempts ?? 1)} محاولة`);
+    parts.push(
+      `وقت الاختبار ${durationText(e.questionCount * (e.secondsPerQuestion ?? 0), formatNumber)}`,
+      `${formatNumber(e.maxAttempts ?? 1)} محاولة`,
+    );
     parts.push(`الأسئلة من ${pct(e.scopeFromPct ?? 0)} إلى ${pct(e.scopeToPct ?? (e.entryPercentage || 100))} من المسار`);
   } else {
     parts.push(`${formatNumber(e.judgeCount ?? 0)} محكّمين`, `الجائزة من ${pct(e.awardPercentage ?? 0)}`);
@@ -386,12 +392,17 @@ function ExamForm({
 
       {examType === "remote" ? (
         <>
-          <Field id={`${p}secs`} label="ثوانٍ لكل سؤال" required error={f?.secondsPerQuestion}>
+          <Field
+            id={`${p}secs`}
+            label="ثوانٍ لكل سؤال"
+            required
+            hint="وقت الاختبار كله = عدد الأسئلة × هذه الثواني، يبدأ من دخول المشارك ولا يتوقف."
+            error={f?.secondsPerQuestion}
+          >
             <Input id={`${p}secs`} name="secondsPerQuestion" type="number" min={1} numeric required defaultValue={exam?.secondsPerQuestion ?? EXAM_DEFAULTS.secondsPerQuestion} />
           </Field>
-          <Field id={`${p}skips`} label="حدّ تخطّي السؤال" error={f?.maxSkips}>
-            <Input id={`${p}skips`} name="maxSkips" type="number" min={0} numeric defaultValue={exam?.maxSkips ?? EXAM_DEFAULTS.maxSkips} />
-          </Field>
+          {/* لا تخطّي منذ adr/0070: القيمة القائمة تُرسل كما هي فلا يتغيّر إعدادٌ مقفل. */}
+          <input type="hidden" name="maxSkips" value={exam?.maxSkips ?? 0} />
           <Field id={`${p}attempts`} label="عدد المحاولات" required hint="المعتدّ أعلاها." error={f?.maxAttempts}>
             <Input id={`${p}attempts`} name="maxAttempts" type="number" min={1} max={10} numeric required defaultValue={exam?.maxAttempts ?? 1} />
           </Field>
@@ -1053,7 +1064,7 @@ function BankStep({
         <div className={styles.coverage}>
           <p className={styles.coverageTitle}>ما يكفي كل مسار — من نطاق أسئلة الاختبار</p>
           <p className={styles.coverageNote}>
-            المطلوب للاختبار عن بعد: أسئلة المحاولة وحدّ تخطّيها، مضروبةً في عدد المحاولات — فلا يتكرر سؤالٌ على
+            المطلوب للاختبار عن بعد: أسئلة المحاولة مضروبةً في عدد المحاولات — فلا يتكرر سؤالٌ على
             المشارك حتى يرى النطاق كله. وما دونه يُكمَل بالأقل ظهوراً له.
           </p>
           <ul className={styles.coverageList}>
@@ -1541,6 +1552,7 @@ function ResultsStep({ tracks, results }: { tracks: Track[]; results: ResultRow[
     { key: "exam", header: "الاختبار", render: (r) => r.examName },
     { key: "attempts", header: "المحاولات", align: "end", render: (r) => `${formatNumber(r.attempts)}${r.open ? " (جارية)" : ""}` },
     { key: "best", header: "الأعلى", align: "end", render: (r) => (r.bestPercent === null ? "—" : pct(r.bestPercent)) },
+    { key: "texts", header: "فتح النص", align: "end", render: (r) => formatNumber(r.textsOpened) },
     { key: "passed", header: "النتيجة", render: (r) => (r.passed ? "اجتاز" : r.bestPercent === null ? "لم يسلّم" : "لم يجتز") },
   ];
   return (
