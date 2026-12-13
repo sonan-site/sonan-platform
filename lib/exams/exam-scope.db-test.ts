@@ -45,17 +45,13 @@ async function attemptUnits(): Promise<number[]> {
   if (started.error) throw new Error(started.error);
   const id = started.rows[0]!.id;
   const ids: string[] = (await one(`select question_ids from public.remote_attempts where id = $1`, [id])).question_ids;
-  let s = (await as<{ s: { status: string; question?: { id: string } } }>(PLAYER, `select public.fn_attempt_state($1) s`, [id])).rows[0]!.s;
-  while (s.status === "open") {
-    const q = s.question!.id;
-    s = (
-      await as<{ s: { status: string; question?: { id: string } } }>(PLAYER, `select public.fn_answer_question($1, $2, $3::uuid[]) s`, [
-        id,
-        q,
-        [anyOption.get(q)!],
-      ])
-    ).rows[0]!.s;
+  // الورقة كلها ثم التسليم (adr/0070).
+  for (const q of ids) {
+    const r = await as(PLAYER, `select public.fn_answer_question($1, $2, $3::uuid[])`, [id, q, [anyOption.get(q)!]]);
+    if (r.error) throw new Error(r.error);
   }
+  const done = await as(PLAYER, `select public.fn_submit_attempt($1)`, [id]);
+  if (done.error) throw new Error(done.error);
   return ids.map((q) => unitOf.get(q)!);
 }
 

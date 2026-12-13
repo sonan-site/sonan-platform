@@ -170,16 +170,16 @@ async function run() {
       const s = await rest<{ id: string }>(p.uid, `select public.fn_start_attempt('${interim}') as id`);
       starts.push(s.ms);
       const attempt = s.rows[0]!.id;
-      for (let i = 0; i < 20; i += 1) {
-        const st = await rest<{ s: { status: string; question?: { id: string; options: { id: string }[] } } }>(
-          p.uid,
-          `select public.fn_attempt_state('${attempt}') as s`,
-        );
-        const q = st.rows[0]!.s.question;
-        if (st.rows[0]!.s.status !== "open" || !q) break;
+      // الورقة كلها في طلبٍ واحد، ثم جوابٌ لكل سؤال، ثم التسليم (adr/0070).
+      const st = await rest<{ s: { status: string; questions?: { id: string; options: { id: string }[] }[] } }>(
+        p.uid,
+        `select public.fn_attempt_state('${attempt}') as s`,
+      );
+      for (const q of st.rows[0]!.s.questions ?? []) {
         const a = await rest(p.uid, `select public.fn_answer_question('${attempt}', '${q.id}', array['${q.options[0]!.id}']::uuid[])`);
         answers.push(a.ms);
       }
+      await rest(p.uid, `select public.fn_submit_attempt('${attempt}')`);
     }),
   );
   report("fn_start_attempt (١٠٠ معاً)", starts);

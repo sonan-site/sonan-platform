@@ -113,13 +113,13 @@ async function attempt(): Promise<string[]> {
   if (started.error) throw new Error(started.error);
   const id = started.rows[0]!.id;
   const ids: string[] = (await one(`select question_ids from public.remote_attempts where id = $1`, [id])).question_ids;
-  type S = { s: { status: string; question?: { id: string } } };
-  let s = (await as<S>(PLAYER, `select public.fn_attempt_state($1) s`, [id])).rows[0]!.s;
-  while (s.status === "open") {
-    const q = s.question!.id;
-    s = (await as<S>(PLAYER, `select public.fn_answer_question($1, $2, $3::uuid[]) s`, [id, q, [wrongOption.get(q)!]]))
-      .rows[0]!.s;
+  // الورقة كلها ثم التسليم (adr/0070).
+  for (const q of ids) {
+    const r = await as(PLAYER, `select public.fn_answer_question($1, $2, $3::uuid[])`, [id, q, [wrongOption.get(q)!]]);
+    if (r.error) throw new Error(r.error);
   }
+  const done = await as(PLAYER, `select public.fn_submit_attempt($1)`, [id]);
+  if (done.error) throw new Error(done.error);
   return ids;
 }
 
@@ -494,30 +494,18 @@ describe("السؤال التابع", () => {
     });
   });
 
-  it("**تخطّي الأصل يُبدل تابعه معه**: تخطٍّ واحد، والتابع المُبدَل لا يُعدّ ظهوراً", async () => {
+  it("**لا تخطّي في الاختبار عن بعد** (adr/0070): الدالة محجوبة عن المشارك، والورقة كما سُحبت", async () => {
     await scenario(async () => {
       const parentOf = await withChildren();
-      const [child, parent] = [...parentOf.entries()][0]!;
+      const [, parent] = [...parentOf.entries()][0]!;
       const started = await as<{ id: string }>(PLAYER, `select public.fn_start_attempt($1) id`, [examId]);
       expect(started.error).toBeNull();
       const id = started.rows[0]!.id;
-      const ids: string[] = (await one(`select question_ids from public.remote_attempts where id = $1`, [id])).question_ids;
-      const rest = ids.filter((q) => q !== parent && q !== child && !parentOf.has(q)).slice(0, 18);
-      await db.query(`update public.remote_attempts set question_ids = $2::uuid[] where id = $1`, [id, [parent, child, ...rest]]);
-
+      const before = (await one(`select question_ids from public.remote_attempts where id = $1`, [id])).question_ids;
       const skipped = await as(PLAYER, `select public.fn_skip_question($1, $2)`, [id, parent]);
-      expect(skipped.error).toBeNull();
+      expect(skipped.error).toMatch(/permission denied/);
       const after = await one(`select question_ids, skips_used from public.remote_attempts where id = $1`, [id]);
-      expect(after.skips_used).toBe(1);
-      expect(after.question_ids[0]).not.toBe(parent);
-      expect(after.question_ids[1]).not.toBe(child);
-      expect(parentOf.has(after.question_ids[0])).toBe(false);
-      expect(parentOf.has(after.question_ids[1])).toBe(false);
-      const seen = (await db.query(`select question_id from public.fn_exam_seen($1, $2)`, [examId, participantId])).rows.map(
-        (r) => r.question_id,
-      );
-      expect(seen).toContain(parent);
-      expect(seen).not.toContain(child);
+      expect(after).toEqual({ question_ids: before, skips_used: 0 });
     });
   });
 });

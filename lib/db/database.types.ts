@@ -3060,6 +3060,7 @@ export type Database = {
           is_skipped: boolean
           question_id: string
           selected_option_ids: string[]
+          text_opened_at: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -3072,6 +3073,7 @@ export type Database = {
           is_skipped?: boolean
           question_id: string
           selected_option_ids?: string[]
+          text_opened_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -3083,6 +3085,7 @@ export type Database = {
           is_skipped?: boolean
           question_id?: string
           selected_option_ids?: string[]
+          text_opened_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -4139,7 +4142,10 @@ export type Database = {
           score: number
         }[]
       }
-      fn_attempt_state: { Args: { p_attempt_id: string }; Returns: Json }
+      fn_attempt_state: {
+        Args: { p_attempt_id: string; p_index?: number }
+        Returns: Json
+      }
       fn_attention_items: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4536,6 +4542,7 @@ export type Database = {
           participant_id: string
           passed: boolean
           registration_no: number
+          texts_opened: number
           track_id: string
         }[]
       }
@@ -4754,6 +4761,30 @@ export type Database = {
       fn_move_participant: {
         Args: { p_participant_id: string; p_session_id: string }
         Returns: undefined
+      }
+      fn_my_attempt_locked: {
+        Args: { p_attempt_id: string }
+        Returns: {
+          attempt_no: number
+          created_at: string
+          current_index: number
+          current_started_at: string
+          deleted_at: string | null
+          exam_id: string
+          id: string
+          participant_id: string
+          question_ids: string[]
+          skips_used: number
+          started_at: string
+          submitted_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "remote_attempts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       fn_my_bookable: {
         Args: { p_participant_id: string }
@@ -5234,6 +5265,10 @@ export type Database = {
         Args: { p_keep_endpoint?: string }
         Returns: undefined
       }
+      fn_question_text: {
+        Args: { p_attempt_id: string; p_question_id: string }
+        Returns: string
+      }
       fn_quick_setup: {
         Args: {
           p_day_count: number
@@ -5585,6 +5620,7 @@ export type Database = {
           path: string
         }[]
       }
+      fn_submit_attempt: { Args: { p_attempt_id: string }; Returns: Json }
       fn_submit_voice: {
         Args: {
           p_body: string
