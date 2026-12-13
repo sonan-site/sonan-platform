@@ -7,7 +7,7 @@ import { ExamRunner } from "./exam-runner";
 import styles from "./exam.module.css";
 
 /**
- * الاختبار عن بعد للمشارك (`adr/0048`): التعليمات ثم المحاولة. والبوّابة
+ * الاختبار عن بعد للمشارك (`adr/0048` · `adr/0070`): التعليمات ثم الورقة. والبوّابة
  * والمحاولات من `fn_my_exams` — المصدر نفسه الذي يرفض به البدء.
  */
 export default async function ExamPage({ params }: { params: Promise<{ participantId: string; examId: string }> }) {
@@ -34,7 +34,6 @@ export default async function ExamPage({ params }: { params: Promise<{ participa
         name={exam.name}
         questionCount={exam.question_count}
         secondsPerQuestion={exam.seconds_per_question}
-        maxSkips={exam.max_skips}
         maxAttempts={exam.max_attempts}
         attempts={exam.attempts}
         passPercentage={Number(exam.pass_percentage)}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BookOpen, Check, Headphones } from "lucide-react";
 import { formatDate, formatDateBoth, formatNumber } from "@/lib/format";
+import { durationText } from "@/lib/exams/attempt";
 import { campaignStages, campaignTracks, collectBlocks, countWith, parseContact } from "@/lib/programs/campaign-content";
 import {
   AWARD_INTRO,
@@ -42,7 +43,6 @@ export type GuideUpdate = { id: string; date: string; body: string };
 
 const pct = (n: number) => `${formatNumber(n)}٪`;
 const QUESTIONS = { one: "سؤال واحد", two: "سؤالان", few: "أسئلة", many: "سؤالاً", bare: "سؤال" };
-const SECONDS = { one: "ثانية واحدة", two: "ثانيتان", few: "ثوانٍ", many: "ثانية", bare: "ثانية" };
 const ATTEMPTS = { one: "محاولة واحدة", two: "محاولتان", few: "محاولات", many: "محاولةً", bare: "محاولة" };
 
 /**
@@ -248,7 +248,9 @@ export function CampaignGuide({
                       {e.examType === "remote" ? (
                         <li>
                           {countWith(e.questionCount, QUESTIONS, formatNumber)}
-                          {e.secondsPerQuestion ? `، ${countWith(e.secondsPerQuestion, SECONDS, formatNumber)} لكل سؤال` : ""}
+                          {e.secondsPerQuestion
+                            ? `، في ${durationText(e.questionCount * e.secondsPerQuestion, formatNumber)} للاختبار كله تتنقّل فيها بين الأسئلة`
+                            : ""}
                           {e.maxAttempts ? `، و${countWith(e.maxAttempts, ATTEMPTS, formatNumber)} يُعتدّ بأعلاها` : ""}.
                         </li>
                       ) : null}
