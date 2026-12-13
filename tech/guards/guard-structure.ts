@@ -1,4 +1,4 @@
-import { scan, type Finding, type Guard } from "./harness.ts";
+import { scan, type Finding, type Guard, type SourceFile } from "./harness.ts";
 
 /**
  * حارس البنية.
@@ -43,7 +43,7 @@ export const guardStructure: Guard = {
   name: "guard-structure",
   claim:
     "يكشف: <table> خام · DataTable في مكوّن خادم · تخطيط موضعي · <nav> خارج مصدره · تصدير غير دالّة من " +
-    "ملف \"use server\" · قراءة الرصد صفوفاً خاماً · شرحٌ برمجي أو وعدٌ في نصّ الواجهة · Zod بلا مدخله العربي. لا يكشف: جودة الصياغة ولا صحّة استخدام الجامع.",
+    "ملف \"use server\" · قيمة من ملف \"use client\" في وحدة خادم · قراءة الرصد صفوفاً خاماً · شرحٌ برمجي أو وعدٌ في نصّ الواجهة · Zod بلا مدخله العربي. لا يكشف: جودة الصياغة ولا صحّة استخدام الجامع.",
 
   run(files) {
     const findings: Finding[] = [];
@@ -118,6 +118,58 @@ export const guardStructure: Guard = {
             "التشغيل ولا يكشفه البناء — انقل القيمة إلى وحدة عادية.",
         });
       });
+    }
+
+    // ── قيمة من ملف `"use client"` لا تُستورد في وحدة خادم ──
+    // تصلها مرجعَ متصفح (دالّة) لا القيمة، ويمرّ من البناء وفحص الأنواع. وقع فعلاً:
+    // `DEFAULT_PAGE_SIZE` من الجدول الجامع صار `NaN` في خمس صفحات خادم، فجدول البنك
+    // يقول «لا أسئلة» وجدول المادة «لا مادة» والعدد فوقهما ظاهر. والمكوّن (اسمٌ يبدأ
+    // بحرف كبير بلا شرطة سفلية) والنوع مستثنيان: عبورهما هو الغرض من الحدّ.
+    const isClient = (f: SourceFile) => /^\s*["']use client["']/.test(f.text);
+    const byPath = new Map(files.map((f) => [f.path, f]));
+    const resolve = (from: string, spec: string): SourceFile | undefined => {
+      let base: string;
+      if (spec.startsWith("@/")) base = spec.slice(2);
+      else if (spec.startsWith(".")) {
+        const parts = from.split("/").slice(0, -1);
+        for (const seg of spec.split("/")) {
+          if (seg === "..") parts.pop();
+          else if (seg !== ".") parts.push(seg);
+        }
+        base = parts.join("/");
+      } else return undefined;
+      for (const cand of [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]) {
+        const hit = byPath.get(cand);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    for (const f of files) {
+      if (f.ext !== ".ts" && f.ext !== ".tsx") continue;
+      if (f.path.startsWith(SELF) || isClient(f) || /\.(db-)?test\.tsx?$/.test(f.path)) continue;
+      const importRe = /import\s+(type\s+)?\{([^}]*)\}\s*from\s*["']([^"']+)["']/g;
+      let m: RegExpExecArray | null;
+      while ((m = importRe.exec(f.text)) !== null) {
+        if (m[1]) continue;
+        const target = resolve(f.path, m[3]!);
+        if (!target || !isClient(target)) continue;
+        const values = m[2]!
+          .split(",")
+          .map((n) => n.trim())
+          .filter((n) => n && !n.startsWith("type "))
+          .map((n) => n.split(/\s+as\s+/)[0]!.trim())
+          .filter((n) => !/^[A-Z][A-Za-z0-9]*$/.test(n) || /^[A-Z0-9_]+$/.test(n));
+        for (const name of values) {
+          findings.push({
+            rule: "client-value-in-server",
+            file: f.path,
+            line: f.text.slice(0, m.index).split(String.fromCharCode(10)).length,
+            message:
+              `«${name}» قيمة من ملف "use client" (${target.path}) في وحدة خادم — تصلها مرجعَ متصفح لا القيمة، ` +
+              "ولا يكشفه البناء. انقلها إلى وحدة عادية واستوردها منها.",
+          });
+        }
+      }
     }
 
     // ── لا شرح برمجي ولا وعود فيما يراه المستخدم ──

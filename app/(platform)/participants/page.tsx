@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { DEFAULT_PAGE_SIZE } from "@/components/shared/data-table";
+import { DEFAULT_PAGE_SIZE } from "@/components/shared/page-size";
 import { ErrorState } from "@/components/shared/states";
 import {
   ACCOUNT_DUPLICATE_LABEL,

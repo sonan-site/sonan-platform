@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { FilterBar, FilterSelect } from "@/components/shared/filter-select";
 import { hrefWith, type SearchParams } from "@/components/shared/filter-links";
 import { Button } from "@/components/shared/form";
-import { DEFAULT_PAGE_SIZE } from "@/components/shared/data-table";
+import { DEFAULT_PAGE_SIZE } from "@/components/shared/page-size";
 import { PageHead } from "@/components/shared/steps";
 import { ErrorState } from "@/components/shared/states";
 import { getSession } from "@/lib/auth/session";
