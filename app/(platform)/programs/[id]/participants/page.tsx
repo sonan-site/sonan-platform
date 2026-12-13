@@ -1,6 +1,6 @@
 import { formatRegistrationNo } from "@/lib/programs/registration";
 import { notFound, redirect } from "next/navigation";
-import { DEFAULT_PAGE_SIZE } from "@/components/shared/data-table";
+import { DEFAULT_PAGE_SIZE } from "@/components/shared/page-size";
 import { hrefWith, type FilterLink, type SearchParams } from "@/components/shared/filter-links";
 import { ErrorState } from "@/components/shared/states";
 import { createClient } from "@/lib/db/server";

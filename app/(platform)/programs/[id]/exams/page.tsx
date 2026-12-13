@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { DEFAULT_PAGE_SIZE } from "@/components/shared/data-table";
+import { DEFAULT_PAGE_SIZE } from "@/components/shared/page-size";
 import { ErrorState } from "@/components/shared/states";
 import { createClient } from "@/lib/db/server";
 import { lastOpenDay, toDateInput } from "@/lib/format";

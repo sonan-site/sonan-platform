@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatNumber } from "@/lib/format";
 import styles from "./data-table.module.css";
+import { DEFAULT_PAGE_SIZE } from "./page-size";
 import { EmptyState, ErrorState, LoadingState } from "./states";
 
 /**
@@ -15,7 +16,6 @@ import { EmptyState, ErrorState, LoadingState } from "./states";
  * قابل للمشاركة، والعودة بزرّ المتصفح تُرجع ما كان، والتحديث لا يُفقد شيئاً.
  */
 
-export const DEFAULT_PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 const ICON_SIZE = 14;
 
