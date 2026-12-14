@@ -74,9 +74,9 @@ export function BookingNudge() {
   const shown = nudge !== null && !onBookingsPage(pathname);
   // قبل الرسم: فلا يجتمع شريطان ولو لحظة (المراجعة ع١).
   useLayoutEffect(() => {
-    claimFloating(shown);
+    claimFloating(shown, "booking");
   }, [shown]);
-  useEffect(() => () => claimFloating(false), []);
+  useEffect(() => () => claimFloating(false, "booking"), []);
   useFloatingBar(bar, shown);
 
   if (!shown || !nudge) return null;

@@ -1971,6 +1971,60 @@ export type Database = {
           },
         ]
       }
+      group_link_responses: {
+        Row: {
+          answer: string | null
+          answered_at: string | null
+          click_count: number
+          created_at: string
+          deleted_at: string | null
+          first_clicked_at: string | null
+          first_seen_at: string
+          id: string
+          last_clicked_at: string | null
+          participant_id: string
+          remind_after: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer?: string | null
+          answered_at?: string | null
+          click_count?: number
+          created_at?: string
+          deleted_at?: string | null
+          first_clicked_at?: string | null
+          first_seen_at?: string
+          id?: string
+          last_clicked_at?: string | null
+          participant_id: string
+          remind_after?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answer?: string | null
+          answered_at?: string | null
+          click_count?: number
+          created_at?: string
+          deleted_at?: string | null
+          first_clicked_at?: string | null
+          first_seen_at?: string
+          id?: string
+          last_clicked_at?: string | null
+          participant_id?: string
+          remind_after?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_link_responses_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guide_updates: {
         Row: {
           body: string
@@ -2632,6 +2686,48 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      program_group_links: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          id: string
+          image_path: string | null
+          link: string
+          name: string
+          program_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          image_path?: string | null
+          link: string
+          name: string
+          program_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          image_path?: string | null
+          link?: string
+          name?: string
+          program_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_group_links_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       program_schedule: {
         Row: {
@@ -4616,6 +4712,37 @@ export type Database = {
         Args: { p_status: Database["public"]["Enums"]["participant_status"] }
         Returns: boolean
       }
+      fn_group_answer: {
+        Args: { p_answer: string; p_participant_id: string }
+        Returns: undefined
+      }
+      fn_group_click: { Args: { p_participant_id: string }; Returns: string }
+      fn_group_nudge: {
+        Args: { p_participant_id: string }
+        Returns: {
+          clicked: boolean
+          image_path: string
+          name: string
+          program_id: string
+        }[]
+      }
+      fn_group_roster: {
+        Args: { p_program_id: string }
+        Returns: {
+          answered_at: string
+          done_days: number
+          first_clicked_at: string
+          full_name: string
+          id: string
+          last_active_at: string
+          phone: string
+          registration_no: number
+          remind_after: string
+          state: string
+          track_id: string
+          track_name: string
+        }[]
+      }
       fn_has_permission: {
         Args: { p_code: string; p_program_id?: string }
         Returns: boolean
@@ -5492,6 +5619,15 @@ export type Database = {
           p_program_id: string
           p_track_id: string
           p_value: Json
+        }
+        Returns: undefined
+      }
+      fn_set_group_link: {
+        Args: {
+          p_image_path: string
+          p_link: string
+          p_name: string
+          p_program_id: string
         }
         Returns: undefined
       }
