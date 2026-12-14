@@ -102,6 +102,8 @@ describe("الحاوية", () => {
     expect(rows.filter((r) => r.auth).map((r) => r.name)).toEqual([
       "is_arabic_name",
       "name_part_ok",
+      // رفع تصميم دعوة المجموعة (adr/0071): مسار البرنامج وصلاحية programs.write فيه.
+      "program_media_upload_ok",
       "voice_image_readable",
       "voice_path",
       "voice_staff_scope",
