@@ -16,6 +16,7 @@ import { currentViewer } from "@/lib/permissions/granted";
 import { getHomeFeatured } from "@/lib/settings/home-featured-server";
 import { ArabicNamePrompt } from "./arabic-name-prompt";
 import { BookingNudge } from "./booking-nudge";
+import { GroupNudge } from "./group-nudge";
 import { InstallInvite } from "./install-invite";
 import { PushInvite } from "./push-invite";
 import { pushReady } from "@/lib/push/config";
@@ -110,6 +111,8 @@ export default async function PlatformLayout({ children }: { children: ReactNode
       {mode === "participant" && pushReady() ? <PushInvite /> : null}
       {/* مواعيد مفتوحة للحجز (adr/0068) — للطالب، وتتقدّم الدعوتين فلا يجتمع شريطان. */}
       {mode === "participant" ? <BookingNudge /> : null}
+      {/* رابط مجموعة البرنامج (adr/0071) — للطالب، بعد المواعيد وقبل الدعوتين. */}
+      {mode === "participant" ? <GroupNudge /> : null}
       {children}
       {/* الاسم بالحروف العربية (adr/0062): نافذةٌ تُؤجَّل لا تُوقف. */}
       {session.status === "active" && session.nameToUpdate ? <ArabicNamePrompt name={session.nameToUpdate} /> : null}

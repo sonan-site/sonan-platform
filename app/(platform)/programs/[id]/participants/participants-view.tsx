@@ -318,6 +318,8 @@ export function ParticipantsView({
       <TabHead title="المشاركون" lede="من سجّل في البرنامج، ومساره، وكم يوماً أرسل من خطته، وكم منها أتمّه كاملاً. ومنها تُبتّ طلبات تغيير المسار." />
       <Muted>
         <Link href={`/programs/${programId}/participants/late`}>المتأخرون عن خططهم، بجوالاتهم ←</Link>
+        {" · "}
+        <Link href={`/programs/${programId}/participants/group`}>من دخل مجموعة البرنامج ومن لم يدخل ←</Link>
       </Muted>
 
       <Modal

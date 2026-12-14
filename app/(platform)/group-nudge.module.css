@@ -1,0 +1,35 @@
+/*
+ * بطاقة المجموعة (adr/0071) — بشكل دعوة التثبيت (`install-invite.module.css`)، وصورتها المصغّرة زرٌّ يفتح
+ * تصميم الدعوة كاملاً.
+ */
+.thumb {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+  cursor: zoom-in;
+}
+
+.thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.full {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 70dvh;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+}
+
+.fullActions {
+  display: flex;
+  justify-content: center;
+  margin-block-start: var(--space-4);
+}

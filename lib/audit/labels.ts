@@ -78,6 +78,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   guide_update_updated: "تعديل سطر في سجل تحديثات الدليل",
   registration_window_updated: "تعديل نافذة التسجيل",
   program_eligibility_updated: "تعديل شروط التسجيل في برنامج",
+  group_link_saved: "حفظ رابط مجموعة البرنامج",
+  group_link_cleared: "تفريغ رابط مجموعة البرنامج",
   track_age_updated: "تعديل حدّ العمر في مسار",
   home_featured_updated: "تغيير واجهة الحملة في الصفحة الرئيسية",
   help_entry_added: "إضافة سؤال شائع",

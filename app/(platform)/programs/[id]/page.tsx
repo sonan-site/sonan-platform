@@ -6,6 +6,8 @@ import { programReadiness } from "@/lib/programs/readiness-server";
 import { registrationState } from "@/lib/programs/registration";
 import { ProgramView, type ProgramDetail } from "./program-view";
 import { EligibilityForm } from "./eligibility-form";
+import { GroupLinkForm, type GroupLinkValues } from "./group-link-form";
+import { groupImageUrl } from "@/lib/group-link/group-link";
 
 /**
  * نظرة عامة على البرنامج — **جاهزيته وحقائقه ودورة حياته**.
@@ -29,7 +31,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
   ).ok;
 
   const db = await createClient();
-  const [programResult, ready] = await Promise.all([
+  const [programResult, ready, groupResult] = await Promise.all([
     db
       .from("programs")
       .select(
@@ -39,11 +41,22 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
       .is("deleted_at", null)
       .maybeSingle(),
     programReadiness(id),
+    db.from("program_group_links").select("link, name, image_path").eq("program_id", id).is("deleted_at", null).maybeSingle(),
   ]);
 
   if (programResult.error) return <ErrorState body="تعذّر جلب البرنامج." />;
   if (!programResult.data) notFound();
   if (!ready) return <ErrorState body="تعذّر حساب جاهزية البرنامج." />;
+  if (groupResult.error) return <ErrorState body="تعذّر جلب رابط المجموعة." />;
+  const g = groupResult.data;
+  const group: GroupLinkValues | null = g
+    ? {
+        link: g.link,
+        name: g.name,
+        imagePath: g.image_path,
+        imageUrl: g.image_path ? groupImageUrl(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", g.image_path) : null,
+      }
+    : null;
 
   const p = programResult.data;
   const program: ProgramDetail = {
@@ -89,6 +102,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
           }}
         />
       ) : null}
+      {canWrite ? <GroupLinkForm programId={p.id} values={group} /> : null}
     </>
   );
 }

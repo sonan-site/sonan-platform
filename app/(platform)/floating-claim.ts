@@ -1,25 +1,42 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * شريطٌ عائمٌ واحد في المرة (adr/0068 · قرار الراعي ٦ ديسمبر): بطاقة المواعيد المفتوحة تتقدّم، فإذا
- * ظهرت تأخّرت دعوتا التثبيت والإشعارات إلى زيارةٍ لاحقة — لا تُؤجَّل، تُخفى ما دامت البطاقة ظاهرة.
+ * شريطٌ عائمٌ واحد في المرة (adr/0068 · قرار الراعي ٦ ديسمبر · adr/0071).
+ *
+ * **بالأسبقية:** بطاقة المواعيد (`booking`) ثم بطاقة المجموعة (`group`) ثم دعوتا التثبيت والإشعارات.
+ * كلُّ بطاقةٍ تحجز الشريط ما دامت ظاهرة، وتتأخّر لمن فوقها: فالمجموعة تُخفى ما ظهرت المواعيد، والدعوتان
+ * تُخفيان ما ظهرت أيٌّ منهما — لا تُؤجَّل، تعود بعدها.
  */
-let claimed = false;
-const listeners = new Set<() => void>();
+export type FloatingOwner = "booking" | "group";
+const RANK: Record<FloatingOwner, number> = { booking: 0, group: 1 };
 
-export function claimFloating(on: boolean) {
-  if (claimed === on) return;
-  claimed = on;
+const claimed = new Set<FloatingOwner>();
+const listeners = new Set<() => void>();
+let version = 0;
+
+export function claimFloating(on: boolean, owner: FloatingOwner = "booking") {
+  if (claimed.has(owner) === on) return;
+  if (on) claimed.add(owner);
+  else claimed.delete(owner);
+  version += 1;
   for (const l of listeners) l();
 }
 
-export function useFloatingClaimed(): boolean {
-  return useSyncExternalStore(
+/** أحُجز الشريط لمن هو أسبق من `owner`؟ وبلا `owner` (الدعوتان): أحجزه أحدٌ؟ */
+function yieldsTo(owner?: FloatingOwner): boolean {
+  if (!owner) return claimed.size > 0;
+  for (const o of claimed) if (RANK[o] < RANK[owner]) return true;
+  return false;
+}
+
+export function useFloatingClaimed(owner?: FloatingOwner): boolean {
+  useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => claimed,
-    () => false,
+    () => version,
+    () => 0,
   );
+  return yieldsTo(owner);
 }
