@@ -14,7 +14,14 @@ export type SheetQuestion = {
   /** اسم نمط السؤال (`adr/0069`) — يصف المطلوب منه، لا صعوبته. */
   pattern: string | null;
   evaluated: boolean;
+  /** المعلَّم — والمعيار المكرّر يتكرّر بعدد مراته (`adr/0073`). */
   marked: string[];
+  /** مفتاح كل حديث سطراً، أو لا شيء حين لا فتح في السؤال (`adr/0073`). */
+  openingWords: string | null;
+  /** خصم الحديث المفتوح من نمطه، أو لا شيء = الفتح بلا خصم. */
+  openingDeduction: number | null;
+  /** رتب الأحاديث المفتوحة (من ١). */
+  opened: number[];
   criteria: SheetCriterion[];
 };
 
@@ -49,6 +56,9 @@ export function parseSheet(raw: unknown): JudgeSheet {
       pattern: typeof q.pattern === "string" && q.pattern !== "" ? q.pattern : null,
       evaluated: q.evaluated === true,
       marked: Array.isArray(q.marked) ? (q.marked as unknown[]).map(String) : [],
+      openingWords: typeof q.opening_words === "string" && q.opening_words !== "" ? q.opening_words : null,
+      openingDeduction: q.opening_deduction === null || q.opening_deduction === undefined ? null : num(q.opening_deduction),
+      opened: Array.isArray(q.opened) ? (q.opened as unknown[]).map(num) : [],
       criteria: Array.isArray(q.criteria)
         ? (q.criteria as Record<string, unknown>[]).map((c) => ({
             id: String(c.id),
@@ -62,8 +72,12 @@ export function parseSheet(raw: unknown): JudgeSheet {
   };
 }
 
-/** درجة سؤالٍ عند المحكّم: درجته ناقصاً ما علّمه، لا تنزل عن صفر — كالقاعدة. */
+/**
+ * درجة سؤالٍ عند المحكّم: درجته ناقصاً قيمة كل معيارٍ بعدد مراته وخصم كل حديثٍ مفتوح، لا تنزل عن صفر
+ * — كالقاعدة (`fn_evaluation_total`).
+ */
 export function questionScore(q: SheetQuestion): number {
-  const off = q.criteria.filter((c) => q.marked.includes(c.id)).reduce((s, c) => s + c.value, 0);
+  const value = new Map(q.criteria.map((c) => [c.id, c.value]));
+  const off = q.marked.reduce((s, id) => s + (value.get(id) ?? 0), 0) + (q.openingDeduction ?? 0) * q.opened.length;
   return Math.max(0, q.score - off);
 }

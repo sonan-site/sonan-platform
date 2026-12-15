@@ -291,6 +291,53 @@ describe("التحكيم", () => {
     expect(s.questions.filter((x) => x.evaluated)).toHaveLength(1); // ورقته هو لا ورقة J1
   });
 
+  it("**الخطأ المكرّر يُخصم بعدد مراته، والفتح بخصم نمطه** (adr/0073)", async () => {
+    await db.query("savepoint opening");
+    try {
+      const s = (await sheet(J2, "A"))!;
+      const [q0, q1, q2] = s.questions.map((q) => q.id);
+      const pat = (
+        await one(
+          `insert into public.question_patterns (program_id, name, difficulty, opening_deduction)
+           values ($1, 'التسميع بمفتاح الراوي', 'medium', 1) returning id`,
+          [programId],
+        )
+      ).id;
+      // السؤال المستعمَل لا يُعدَّل في التشغيل؛ هنا يُتجاوز حارسه داخل النقطة المتراجَع عنها.
+      await db.query(`set local session_replication_role = replica`);
+      await db.query(`update public.questions set pattern_id = $2, opening_words = 'عن أبي هريرة' where id = $1`, [q2, pat]);
+      await db.query(`set local session_replication_role = origin`);
+      const open = (q: string, criteria: string[], opened: number[] | null) =>
+        as<{ s: Omit<Sheet, "questions"> & { questions: { id: string; marked: string[]; opened: number[] }[] } }>(
+          J2,
+          `select public.fn_judge_mark($1, $2, $3, $4::uuid[], null, null, $5::int[]) s`,
+          [sessionId, part.A, q, criteria, opened],
+        );
+
+      expect((await open(q1!, [hesitate, hesitate], null)).error).toBeNull();
+      expect((await open(q1!, [], [1])).error).toMatch(/لا فتح في هذا السؤال/);
+      expect((await open(q2!, [], [2])).error).toMatch(/خارج أحاديث الجواب/);
+      const done = (await open(q2!, [], [1])).rows[0]!.s;
+      // ق٠ إبدال (٢−١) · ق١ تردّدان (٢−١) · ق٢ فتحٌ بخصم ١ (٢−١).
+      expect(Number(done.total)).toBe(3);
+      const q1Row = done.questions.find((q) => q.id === q1)!;
+      expect(q1Row.marked).toEqual([hesitate, hesitate]);
+      expect(done.questions.find((q) => q.id === q2)!.opened).toEqual([1]);
+
+      // p_opened فارغ القيمة يُبقي الفتح، والمعايير تُستبدل.
+      const kept = (await open(q2!, [swap, swap, swap], null)).rows[0]!.s;
+      expect(Number(kept.total)).toBe(1 + 1 + 0);
+      expect(
+        (await one(`select times from public.evaluation_deductions where criterion_id = $1 and deleted_at is null
+                    and evaluation_answer_id in (select id from public.evaluation_answers where question_id = $2)`, [swap, q2]))
+          .times,
+      ).toBe(3);
+      expect(q0).toBeTruthy();
+    } finally {
+      await db.query("rollback to savepoint opening");
+    }
+  });
+
   it("**لا درجة نهائية قبل اعتماد اللجنة كلها** (`BR-SESS-02`)، ثم المتوسط", async () => {
     const before = await as<{ participant_id: string; percent: string | null }>(
       ADMIN,

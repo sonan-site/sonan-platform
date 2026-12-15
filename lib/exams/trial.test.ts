@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { marksList, parseTrialState, parseTrialStats } from "./trial";
+
+describe("التجريبي (adr/0073)", () => {
+  it("**الحالة المفتوحة** بأسئلتها ومعلَّمها بتكراره", () => {
+    const s = parseTrialState({
+      status: "open",
+      exam: "التجريبي",
+      attempt_no: 2,
+      max_attempts: 3,
+      index: 1,
+      closes_at: null,
+      criteria: [{ id: "c1", label: "التردد", description: null }],
+      questions: [
+        { id: "q", text: "اقرأ", pattern: "ما بعده", answer: "أ\n\nب", opening_words: "م١\nم٢", marked: true, marks: { c1: 2 }, opened: [2], criteria: [] },
+      ],
+    });
+    expect(s.status).toBe("open");
+    if (s.status !== "open") return;
+    expect(s.questions[0]).toMatchObject({ marks: ["c1", "c1"], opened: [2], openingWords: "م١\nم٢" });
+  });
+
+  it("**المسلَّمة نتيجةٌ بلا درجة**، وغير المعروف يُرفض", () => {
+    const s = parseTrialState({ status: "submitted", exam: "ت", attempt_no: 1, max_attempts: 3, result: { total: 3, clean: 1, errors: [{ label: "التردد", count: "2" }] } });
+    expect(s).toMatchObject({ status: "submitted", result: { total: 3, clean: 1, errors: [{ label: "التردد", count: 2 }] } });
+    expect(() => parseTrialState({ status: "x" })).toThrow();
+  });
+
+  it("**التكرار لا يتجاوز ٢٠** ولا يقبل سالباً", () => {
+    expect(marksList({ a: 25, b: -1 })).toHaveLength(20);
+  });
+
+  it("**الأرقام** مرتّبةً بعدد المحاولات", () => {
+    expect(parseTrialStats({ by_attempts: { "3": 1, "1": 4 } }).byAttempts).toEqual([
+      { attempts: 1, participants: 4 },
+      { attempts: 3, participants: 1 },
+    ]);
+  });
+});

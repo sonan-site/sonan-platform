@@ -306,7 +306,16 @@ describe("الإكمال عند النقص", () => {
          where program_id = $1 and pattern_id in (select id from public.question_patterns where difficulty <> 'easy')`,
         [programId],
       );
-      for (let u = 1; u <= 10; u++) await addQuestion(null, u);
+      // بلا نمط على أحاديث لا يمسّها السهل: سؤالان على حديثٍ واحد لا يجتمعان (adr/0073).
+      const free: number[] = (
+        await one(
+          `select array_agg(g order by g) u from generate_series(1, 60) g
+           where not exists (select 1 from public.questions q join public.content_units cu on cu.id = q.content_unit_id
+                             where q.program_id = $1 and q.deleted_at is null and cu.sequence = g)`,
+          [programId],
+        )
+      ).u;
+      for (const u of free.slice(0, 10)) await addQuestion(null, u);
       const ids = await paper(20);
       expect(ids).toHaveLength(20);
       expect(byLevel(ids)).toEqual([12, 0, 0]);
@@ -323,45 +332,41 @@ describe("الإكمال عند النقص", () => {
   });
 });
 
-describe("بلا توزيع: السحب كما كان", () => {
-  const oldRemote = `select array_agg(x) ids from (
-      select x from public.fn_exam_pool($1, $2, '{}') x
-      left join public.fn_exam_seen($1, $2) s on s.question_id = x
-      order by coalesce(s.n, 0), random() limit $3) t`;
+describe("بلا توزيع: لا تداخل (adr/0073)", () => {
+  /** أحاديث كل سؤالٍ في الورقة — لا يتكرّر حديثٌ بين سؤالين. */
+  async function noOverlap(ids: string[]) {
+    const { rows } = await db.query(
+      `select coalesce(q.unit_sequences, array[u.sequence]) hs from public.questions q
+       join public.content_units u on u.id = q.content_unit_id where q.id = any($1::uuid[])`,
+      [ids],
+    );
+    const all = rows.flatMap((r) => r.hs as number[]);
+    expect(new Set(all).size).toBe(all.length);
+  }
 
-  it("**اختبارٌ بلا نسب**: الورقة نفسها بالبذرة نفسها، عن بعد وشفهياً", async () => {
+  it("**اختبارٌ بلا نسب**: ورقةٌ كاملة لا يجتمع فيها سؤالان على حديث، عن بعد وشفهياً", async () => {
     await scenario(async () => {
       await db.query(
         `update public.exams set difficulty_easy_pct = null, difficulty_medium_pct = null, difficulty_hard_pct = null
          where id in ($1, $2)`,
         [examId, oralId],
       );
-      await db.query(`select setseed(0.25)`);
-      const before = (await one(oldRemote, [examId, participantId, 20])).ids;
-      await db.query(`select setseed(0.25)`);
-      const after = (await one(`select public.fn_draw_paper($1, $2, 20, '{}', null, true) ids`, [examId, participantId])).ids;
-      expect(after).toEqual(before);
-
-      await db.query(`select setseed(0.5)`);
-      const oralBefore = (await one(`select array_agg(x) ids from (select x from public.fn_exam_pool($1, $2, '{}') x limit 15) t`, [
-        oralId,
-        participantId,
-      ])).ids;
-      await db.query(`select setseed(0.5)`);
-      const oralAfter = (await one(`select public.fn_draw_oral($1, $2) ids`, [oralId, participantId])).ids;
-      expect(oralAfter).toEqual(oralBefore);
+      const ids = (await one(`select public.fn_draw_paper($1, $2, 20, '{}', null, true) ids`, [examId, participantId])).ids;
+      expect(ids).toHaveLength(20);
+      await noOverlap(ids);
+      const oral = (await one(`select public.fn_draw_oral($1, $2) ids`, [oralId, participantId])).ids;
+      expect(oral).toHaveLength(15);
+      await noOverlap(oral);
     });
   });
 
-  it("**برنامجٌ بلا أنماط** والنسب مضبوطة: الورقة نفسها", async () => {
+  it("**برنامجٌ بلا أنماط** والنسب مضبوطة: ورقةٌ كاملة بلا تداخل", async () => {
     await scenario(async () => {
       await db.query(`update public.questions set pattern_id = null where program_id = $1`, [programId]);
       await db.query(`update public.question_patterns set deleted_at = now() where program_id = $1`, [programId]);
-      await db.query(`select setseed(0.75)`);
-      const before = (await one(oldRemote, [examId, participantId, 20])).ids;
-      await db.query(`select setseed(0.75)`);
-      const after = (await one(`select public.fn_draw_paper($1, $2, 20, '{}', null, true) ids`, [examId, participantId])).ids;
-      expect(after).toEqual(before);
+      const ids = (await one(`select public.fn_draw_paper($1, $2, 20, '{}', null, true) ids`, [examId, participantId])).ids;
+      expect(ids).toHaveLength(20);
+      await noOverlap(ids);
     });
   });
 });
@@ -687,5 +692,25 @@ describe("عدم التكرار داخل الحصة، والقفل", () => {
       [pattern.get("H1")],
     );
     expect(audit.after.reason).toBe("ترتيب أدق");
+  });
+
+  it("**خصم الفتح** مقفلٌ كالصعوبة (adr/0073)، والتعديل الرجعي يضبطه ويفرغه ويُسجَّل", async () => {
+    const set = await as(ADMIN, `update public.question_patterns set opening_deduction = 1 where id = $1`, [pattern.get("H2")]);
+    expect(set.error).toContain("خصم الفتح");
+    const override = await as(ADMIN, `select public.fn_override_pattern($1, '{"opening_deduction": 1}'::jsonb, 'التسميع يُخصم')`, [
+      pattern.get("H2"),
+    ]);
+    expect(override.error).toBeNull();
+    expect((await one(`select opening_deduction from public.question_patterns where id = $1`, [pattern.get("H2")])).opening_deduction).toBe("1.00");
+    const audit = await one(
+      `select before, after from public.audit_log where action = 'question_pattern_changed' and entity_id = $1 and after ->> 'reason' = 'التسميع يُخصم'`,
+      [pattern.get("H2")],
+    );
+    expect([audit.before.opening_deduction, audit.after.opening_deduction]).toEqual([null, 1]);
+    const cleared = await as(ADMIN, `select public.fn_override_pattern($1, '{"opening_deduction": ""}'::jsonb, 'بلا خصم')`, [
+      pattern.get("H2"),
+    ]);
+    expect(cleared.error).toBeNull();
+    expect((await one(`select opening_deduction from public.question_patterns where id = $1`, [pattern.get("H2")])).opening_deduction).toBeNull();
   });
 });

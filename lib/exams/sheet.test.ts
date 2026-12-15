@@ -36,6 +36,16 @@ describe("ورقة المحكّم", () => {
     expect(questionScore({ ...q, marked: ["c1", "c2"] })).toBe(0);
   });
 
+  it("**المكرّر بعدد مراته والفتح بخصم نمطه** (adr/0073)", () => {
+    const q = parseSheet({
+      ...raw,
+      questions: [{ ...raw.questions[0], score: "10", marked: ["c1", "c1"], opening_deduction: "1", opened: [1, 2], opening_words: "م" }],
+    }).questions[0]!;
+    expect(q.openingWords).toBe("م");
+    expect(questionScore(q)).toBe(10 - 0.5 * 2 - 1 * 2);
+    expect(questionScore({ ...q, openingDeduction: null })).toBe(9);
+  });
+
   it("وغير المتوقَّع يُرفض", () => {
     expect(() => parseSheet(null)).toThrow();
     expect(() => parseSheet({ participant: {} })).toThrow();

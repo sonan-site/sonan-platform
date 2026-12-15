@@ -190,3 +190,22 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* الخصم بعدد مرات الوقوع (adr/0073): النقرة تزيد مرة، و«−» تنقص مرة. */
+.counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.less {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-danger);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}

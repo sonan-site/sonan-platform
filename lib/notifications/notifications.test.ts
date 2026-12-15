@@ -60,6 +60,14 @@ describe("فتح المواعيد للحجز", () => {
   });
 });
 
+describe("إعلان الاختبار التجريبي (adr/0073)", () => {
+  it("**اسم الاختبار** في النص، ووجهته رحلته", () => {
+    const m = notificationMessage({ ...base, kind: "trial_opened", decision: null, fields: "الاختبار التجريبي" });
+    expect(m.text).toBe("الاختبار التجريبي متاحٌ لك — جرّب الاختبار النهائي قبل موعده");
+    expect(m.href).toBe(`/journey/${base.participantId}`);
+  });
+});
+
 describe("حدّ الوسم", () => {
   it("يقبل طابع القاعدة بأجزاء الثانية، ويردّ غيره", () => {
     expect(isTimestamp(base.createdAt)).toBe(true);

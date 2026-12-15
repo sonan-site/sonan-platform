@@ -39,11 +39,14 @@ export async function markQuestion(
   questionId: string,
   criterionIds: string[],
   reason: string | null,
+  /** رتب الأحاديث المفتوحة، أو لا شيء = يبقى ما كان (`adr/0073`). */
+  opened: number[] | null = null,
 ): Promise<Result> {
   const ok =
     target.safeParse({ sessionId, participantId, judgeId }).success &&
     z.uuid().safeParse(questionId).success &&
-    z.array(z.uuid()).max(30).safeParse(criterionIds).success &&
+    z.array(z.uuid()).max(60).safeParse(criterionIds).success &&
+    (opened === null || z.array(z.int().min(1).max(60)).max(60).safeParse(opened).success) &&
     (reason === null || reason.length <= 200);
   if (!ok) return { error: "تقييمٌ غير صالح." };
   if ((await getSession()).status !== "active") return { error: "سجّل الدخول أولاً." };
@@ -56,6 +59,7 @@ export async function markQuestion(
     p_criterion_ids: criterionIds,
     p_judge_id: judgeId as string,
     p_reason: reason as string,
+    p_opened: opened as number[],
   });
   if (error) return { error: message(error, "تعذّر حفظ التقييم.") };
   return read(data);

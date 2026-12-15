@@ -322,6 +322,7 @@ export default async function JourneyDayPage({
         attempts: e.attempts,
         maxAttempts: e.max_attempts,
         bestPercent: e.best_percent === null ? null : Number(e.best_percent),
+        trial: e.exam_type === "trial",
         passed: e.passed,
         open: e.open_attempt_id !== null,
         blocker: e.blockers?.[0] ?? null,
