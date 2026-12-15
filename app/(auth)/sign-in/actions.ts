@@ -5,8 +5,8 @@ import { DEFAULT_LANDING, safeNext } from "@/lib/auth/safe-next";
 import { toFieldErrors, type FormState } from "@/lib/auth/form-state";
 import { clearRateLimit, withinRateLimit } from "@/lib/auth/rate-limit";
 import { createClient } from "@/lib/db/server";
-import { isSessionMode, type SessionMode } from "@/lib/auth/mode";
-import { writeMode } from "@/lib/auth/mode-cookie";
+import { doorMode, isSessionMode, type SessionMode } from "@/lib/auth/mode";
+import { readLastMode, writeMode } from "@/lib/auth/mode-cookie";
 import { signInSchema } from "@/lib/validation/auth";
 import { now } from "@/lib/format";
 import { tempPasswordState } from "@/lib/auth/temp-password";
@@ -14,8 +14,8 @@ import { tempPasswordState } from "@/lib/auth/temp-password";
 /**
  * الدخول — من البوابتين كلتيهما.
  *
- * **الباب يكتب وضع الجلسة** (`adr/0032`): الداخل من بوابة الإدارة يرى شاشات
- * العمل، والداخل من بوابة المشاركين يرى رحلته. والحساب واحد في الحالتين.
+ * **الباب يكتب وضع الجلسة** (`adr/0032` · `adr/0072`): الداخل من بوابة الإدارة يرى شاشات
+ * العمل، والداخل من بوابة المشاركين يرى آخر وضعٍ كان فيه، وإلا رحلته. والحساب واحد في الحالتين.
  */
 export async function signIn(_prev: FormState, form: FormData): Promise<FormState> {
   // ١ · التحقّق أولاً — لا عمل قبله.
@@ -46,8 +46,11 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
     return { error: "انتهت صلاحية كلمة المرور المؤقتة. اطلب كلمةً جديدة من مشرفك." };
   }
 
+  // بوابة المشاركين تفتح لمن يجمع الصفتين آخرَ وضعٍ كان فيه (`adr/0072`)، وصاحب الصفة الواحدة
+  // يصحّحه `resolveMode` عند القراءة — فالمسمّع إلى عمله من أي باب.
   const raw = form.get("mode");
-  const mode: SessionMode = isSessionMode(raw) ? raw : "participant";
+  const gate: SessionMode = isSessionMode(raw) ? raw : "participant";
+  const mode = doorMode(gate, await readLastMode());
   await writeMode(mode);
 
   // الطالب بلا وجهةٍ مقصودة إلى بابه مباشرة، لا إلى لوحةٍ تحوّله (`adr/0049` · المراجعة ٣).

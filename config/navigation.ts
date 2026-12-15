@@ -124,9 +124,9 @@ export const NAVIGATION: readonly NavItem[] = [
     href: "/recite",
     icon: "Mic",
     // للمسمّعين (adr/0066): المواعيد المعيَّنون فيها وحدها، من الجوال في القاعة.
+    // **في الوضعين** (`adr/0072`): مسمّعٌ في وضع الطالب لا يفقد مدخل عمله في الجلسة الحية.
     permission: "bookings.recite",
     primary: false,
-    mode: "staff",
   },
   {
     key: "inbox",
@@ -220,6 +220,17 @@ export function visibleNavigation({ granted, isParticipant, mode }: Viewer): Nav
     const inMode = !mode || !item.mode || item.mode === mode;
     return allowed && inMode && (!item.participantsOnly || isParticipant);
   });
+}
+
+/**
+ * شاشة العمل الوحيدة لصاحب الدور (`adr/0072`) — إن لم يكن له في وضع الإدارة إلا مدخلٌ واحد سوى
+ * اللوحة، فهو وجهته (المسمّع إلى «التسميع»). وإلا `null` فاللوحة وجهته.
+ */
+export function soleWorkScreen(viewer: Pick<Viewer, "granted" | "isParticipant">): string | null {
+  const entries = visibleNavigation({ ...viewer, mode: "staff" }).filter(
+    (item) => item.key !== "dashboard" && !item.headerOnly,
+  );
+  return entries.length === 1 ? entries[0]!.href : null;
 }
 
 /** ما يُعرَض في القائمة الجانبية والشريط السفلي — بلا ما موضعه الرأس. */
