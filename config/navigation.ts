@@ -115,7 +115,8 @@ export const NAVIGATION: readonly NavItem[] = [
     icon: "Gavel",
     // للجان الاختبار (adr/0048): الجلسات المسندة وحدها، من الجوال في القاعة.
     permission: "exams.judge",
-    primary: false,
+    // تبويبٌ ظاهر في الشريط السفلي (`adr/0072`): عمل المحكّم من الجوال، فلا يُخبّأ تحت «المزيد».
+    primary: true,
     mode: "staff",
   },
   {
@@ -126,7 +127,8 @@ export const NAVIGATION: readonly NavItem[] = [
     // للمسمّعين (adr/0066): المواعيد المعيَّنون فيها وحدها، من الجوال في القاعة.
     // **في الوضعين** (`adr/0072`): مسمّعٌ في وضع الطالب لا يفقد مدخل عمله في الجلسة الحية.
     permission: "bookings.recite",
-    primary: false,
+    // تبويبٌ ظاهر في الشريط السفلي (`adr/0072`): عمل المسمّع من الجوال، فلا يُخبّأ تحت «المزيد».
+    primary: true,
   },
   {
     key: "inbox",

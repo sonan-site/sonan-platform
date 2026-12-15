@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PermissionCode } from "./permissions";
-import { listNavigation, soleWorkScreen, visibleNavigation, type Viewer } from "./navigation";
+import { listNavigation, soleWorkScreen, splitForBottomBar, visibleNavigation, type Viewer } from "./navigation";
 
 const keys = (viewer: Viewer) => visibleNavigation(viewer).map((i) => i.key);
 const perms = (...codes: PermissionCode[]) => new Set<PermissionCode>(codes);
@@ -107,5 +107,13 @@ describe("صاحب الدور يصل إلى عمله (adr/0072)", () => {
     expect(soleWorkScreen({ granted: perms("bookings.recite", "exams.judge"), isParticipant: false })).toBeNull();
     expect(soleWorkScreen({ granted: ADMIN_CODES, isParticipant: true })).toBeNull();
     expect(soleWorkScreen({ granted: perms(), isParticipant: true })).toBeNull();
+  });
+
+  it("**«التسميع» و«التحكيم» تبويبان ظاهران على الجوال** — لا تحت «المزيد»", () => {
+    const reciter = splitForBottomBar(listNavigation(visibleNavigation({ granted: perms("bookings.recite"), isParticipant: false, mode: "staff" })));
+    expect(reciter.tabs.map((i) => i.key)).toContain("recite");
+    expect(reciter.more.map((i) => i.key)).not.toContain("recite");
+    const judge = splitForBottomBar(listNavigation(visibleNavigation({ granted: perms("exams.judge"), isParticipant: false, mode: "staff" })));
+    expect(judge.tabs.map((i) => i.key)).toContain("judge");
   });
 });
