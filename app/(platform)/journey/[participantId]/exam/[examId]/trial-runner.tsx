@@ -29,6 +29,7 @@ function attemptsText(n: number): string {
 export function TrialRunner({
   examId,
   name,
+  questionCount,
   maxAttempts,
   attempts,
   closesAt,
@@ -37,6 +38,8 @@ export function TrialRunner({
 }: {
   examId: string;
   name: string;
+  /** عدد أسئلة نهائي المسار — أقصى الورقة، وتقصر بقدر ما بلغه (adr/0074). */
+  questionCount: number;
   maxAttempts: number | null;
   attempts: number;
   closesAt: string | null;
@@ -129,7 +132,8 @@ export function TrialRunner({
             حتى <b>{formatDateBoth(last)}</b>
           </>
         ) : null}
-        ، وتتغيّر الأسئلة في كل محاولة، وكلها مما حفظته. والمحاولة تُحسب من لحظة بدئها، فابدأها والمختبِر عندك.
+        ، وتتغيّر الأسئلة في كل محاولة، وكلها مما حفظته. وعددها عدد أسئلة نهائي مسارك ({formatNumber(questionCount)})، فإن لم
+        تبلغ أحاديثُك ذلك فبقدر ما حفظته، وأقلّها ثلاثة. والمحاولة تُحسب من لحظة بدئها، فابدأها والمختبِر عندك.
       </p>
       <p>
         <b>وصيةٌ أخيرة:</b> التجريبي لك وحدك، وصدقك فيه هو الذي يكشف لك ما تراجع.

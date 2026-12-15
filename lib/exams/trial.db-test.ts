@@ -357,10 +357,19 @@ describe("المحاولة", () => {
     });
   });
 
-  it("**الأسئلة مما بلغه الآن**: لا ورقة كاملة قبل بلوغ أحاديثها", async () => {
+  it("**الأسئلة مما بلغه الآن**: أقل من ثلاثة لا يبدأ (adr/0074)", async () => {
     await scenario(async () => {
       await db.query(`update public.zz_progress set units = 4`);
-      expect((await start()).error).toMatch(/لم تكتمل بعد/);
+      expect((await start()).error).toMatch(/٣ أسئلة على الأقل/);
+    });
+  });
+
+  it("**الورقة بقدر ما بلغه** حتى عدد أسئلته (adr/0074)", async () => {
+    await scenario(async () => {
+      await db.query(`update public.exams set question_count = 5 where id = $1`, [examId]);
+      await db.query(`update public.zz_progress set units = 6`);
+      const a = (await start()).rows[0]!.id;
+      expect((await stateOf(a)).rows[0]!.s.questions).toHaveLength(3);
     });
   });
 });

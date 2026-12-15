@@ -34,6 +34,7 @@ export default async function ExamPage({ params }: { params: Promise<{ participa
         <TrialRunner
           examId={examId}
           name={exam.name}
+          questionCount={exam.question_count}
           maxAttempts={exam.max_attempts}
           attempts={exam.attempts}
           closesAt={exam.closes_at}
