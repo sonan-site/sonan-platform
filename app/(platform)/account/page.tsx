@@ -34,7 +34,7 @@ export default async function AccountPage({
   ]);
   // لا يُعامَل الفشل «بلا كلمة مرور» — فيرى من له كلمةٌ نموذج إضافةٍ بلا الحالية (مراجعة ب٢ ٤).
   if (hasPasswordError) return <ErrorState body="تعذّر جلب حال حسابك. أعد تحميل الصفحة." />;
-  const mode = resolveMode((await cookies()).get(MODE_COOKIE)?.value, session.permissions.size > 0);
+  const mode = resolveMode((await cookies()).get(MODE_COOKIE)?.value, session.permissions.size > 0, session.isParticipant);
   const [{ data: auth }, profileResult, participationsResult, programsResult, identityResult] = await Promise.all([
     db.auth.getUser(),
     db

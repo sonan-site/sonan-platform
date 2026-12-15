@@ -55,12 +55,13 @@ export default async function PlatformLayout({ children }: { children: ReactNode
   const viewer = await currentViewer();
 
   /**
-   * **وضع الجلسة** (`adr/0032`): الباب الذي دخل منه يحدّد ما يراه. ومن جمع
+   * **وضع الجلسة** (`adr/0032` · `adr/0072`): صاحب الصفة الواحدة في وضعها أيّاً كان بابه، ومن جمع
+   * الصفتين يحدّد ما يراه بابه أو آخر وضعٍ كان فيه. ومن جمع
    * الصفتين — صلاحيةً ومشاركةً — له مفتاح ينتقل به، وغيره لا يُعرض له مفتاحٌ
    * لوضعٍ لا يملكه.
    */
   const hasRole = viewer.granted.size > 0;
-  const mode = resolveMode((await cookies()).get(MODE_COOKIE)?.value, hasRole);
+  const mode = resolveMode((await cookies()).get(MODE_COOKIE)?.value, hasRole, viewer.isParticipant);
   const bothWays = hasRole && viewer.isParticipant;
 
   const items = visibleNavigation({ ...viewer, mode });

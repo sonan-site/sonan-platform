@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { PageHead } from "@/components/shared/steps";
 import { NoParticipation } from "@/components/shared/no-participation";
 import { ErrorState } from "@/components/shared/states";
-import { visibleNavigation } from "@/config/navigation";
+import { soleWorkScreen, visibleNavigation } from "@/config/navigation";
 import { MODE_COOKIE, resolveMode } from "@/lib/auth/mode";
 import { getSession } from "@/lib/auth/session";
 import { dashboardCounts, staffAttention } from "@/lib/dashboard/server";
@@ -24,7 +24,7 @@ export default async function DashboardPage() {
   }
 
   const viewer = await currentViewer();
-  const mode = resolveMode((await cookies()).get(MODE_COOKIE)?.value, viewer.granted.size > 0);
+  const mode = resolveMode((await cookies()).get(MODE_COOKIE)?.value, viewer.granted.size > 0, viewer.isParticipant);
 
   // الطالب بابه «رحلتي»، وبطاقاتها تحمل ما كانت تحمله لوحته (ملاحظات الجوال ب١). ومن لا مشاركة
   // له يُقال له ذلك هنا بلا تحويل — فـ«رحلتي» لا تعيده إلى هنا فيدور (المراجعة ح١).
@@ -32,6 +32,11 @@ export default async function DashboardPage() {
     if (session.isParticipant) redirect("/journey");
     return <NoParticipation />;
   }
+
+  // صاحب الشاشة الواحدة يدخلها مباشرة (`adr/0072`): المسمّع إلى «التسميع» والمحكّم إلى «التحكيم» —
+  // لا لوحةٌ لا تعنيه يبحث فيها عن مدخله.
+  const only = soleWorkScreen(viewer);
+  if (only) redirect(only);
 
   const [attention, counts] = await Promise.all([staffAttention(), dashboardCounts()]);
 

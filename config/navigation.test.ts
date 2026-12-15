@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PermissionCode } from "./permissions";
-import { listNavigation, visibleNavigation, type Viewer } from "./navigation";
+import { listNavigation, soleWorkScreen, splitForBottomBar, visibleNavigation, type Viewer } from "./navigation";
 
 const keys = (viewer: Viewer) => visibleNavigation(viewer).map((i) => i.key);
 const perms = (...codes: PermissionCode[]) => new Set<PermissionCode>(codes);
@@ -88,5 +88,32 @@ describe("«حسابي» في الرأس وحده", () => {
 
   it("ويبقى مدخلاً مسجَّلاً برابطه — فلكل صفحة مدخل", () => {
     expect(visible.find((i) => i.key === "account")?.href).toBe("/account");
+  });
+});
+
+describe("صاحب الدور يصل إلى عمله (adr/0072)", () => {
+  it("**«التسميع» في الوضعين لحامل صلاحيته**", () => {
+    expect(keys({ granted: perms("bookings.recite"), isParticipant: true, mode: "participant" })).toContain("recite");
+    expect(keys({ granted: perms("bookings.recite"), isParticipant: false, mode: "staff" })).toContain("recite");
+    expect(keys({ granted: perms(), isParticipant: true, mode: "participant" })).not.toContain("recite");
+  });
+
+  it("**صاحب الشاشة الواحدة يدخلها مباشرة:** المسمّع إلى «التسميع» والمحكّم إلى «التحكيم»", () => {
+    expect(soleWorkScreen({ granted: perms("bookings.recite"), isParticipant: false })).toBe("/recite");
+    expect(soleWorkScreen({ granted: perms("exams.judge"), isParticipant: false })).toBe("/judge");
+  });
+
+  it("ومن له أكثر من شاشة فاللوحة وجهته", () => {
+    expect(soleWorkScreen({ granted: perms("bookings.recite", "exams.judge"), isParticipant: false })).toBeNull();
+    expect(soleWorkScreen({ granted: ADMIN_CODES, isParticipant: true })).toBeNull();
+    expect(soleWorkScreen({ granted: perms(), isParticipant: true })).toBeNull();
+  });
+
+  it("**«التسميع» و«التحكيم» تبويبان ظاهران على الجوال** — لا تحت «المزيد»", () => {
+    const reciter = splitForBottomBar(listNavigation(visibleNavigation({ granted: perms("bookings.recite"), isParticipant: false, mode: "staff" })));
+    expect(reciter.tabs.map((i) => i.key)).toContain("recite");
+    expect(reciter.more.map((i) => i.key)).not.toContain("recite");
+    const judge = splitForBottomBar(listNavigation(visibleNavigation({ granted: perms("exams.judge"), isParticipant: false, mode: "staff" })));
+    expect(judge.tabs.map((i) => i.key)).toContain("judge");
   });
 });

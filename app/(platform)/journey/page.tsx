@@ -50,6 +50,8 @@ export default async function JourneyListPage() {
   if (error) return <ErrorState body="تعذّر جلب مشاركاتك." />;
 
   const rows = data ?? [];
+  // صاحب الدور بلا مشاركة إلى عمله لا إلى «أكمل تسجيلك» (`adr/0072`) — واللوحة تُدخله شاشته.
+  if (rows.length === 0 && session.permissions.size > 0) redirect("/dashboard");
   if (rows.length === 1) redirect(`/journey/${rows[0]!.id}`);
 
   // حال كل مشاركةٍ من الدالتين اللتين يقرأ منهما الواجب نفسه — فالبطاقة لا تخالف الشاشة.

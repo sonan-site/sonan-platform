@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { accountState, COMPLETENESS_COLUMNS } from "@/lib/auth/account-state";
-import { isSessionMode } from "@/lib/auth/mode";
-import { writeMode } from "@/lib/auth/mode-cookie";
+import { doorMode, isSessionMode } from "@/lib/auth/mode";
+import { readLastMode, writeMode } from "@/lib/auth/mode-cookie";
 import { DEFAULT_LANDING, safeNext } from "@/lib/auth/safe-next";
 import { TEMP_PASSWORD_KEY } from "@/lib/auth/temp-password";
 import { createClient } from "@/lib/db/server";
@@ -46,9 +46,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const db = await createClient();
   const { error } = await db.auth.exchangeCodeForSession(code);
 
-  // الباب الذي بدأ الدخول يكتب وضع الجلسة (`adr/0032`).
+  // الباب الذي بدأ الدخول يكتب وضع الجلسة (`adr/0032`) — وبوابة المشاركين آخرَ وضعٍ كان فيه (`adr/0072`).
   const mode = request.nextUrl.searchParams.get("mode");
-  if (!error && isSessionMode(mode)) await writeMode(mode);
+  if (!error && isSessionMode(mode)) await writeMode(doorMode(mode, await readLastMode()));
 
   if (error) {
     target.pathname = "/sign-in";
