@@ -38,7 +38,7 @@ export type ExamSettings = {
   /** بدأ (محاولة · إسناد · حسم) — تغيير درجته رجعيٌّ بسبب. */
   locked: boolean;
   name: string;
-  examType: "remote" | "oral";
+  examType: "remote" | "oral" | "trial";
   stage: "interim" | "final";
   trackId: string | null;
   passPercentage: number;
@@ -68,7 +68,14 @@ export type CriterionRow = { id: string; label: string; value: number; descripti
 export type Difficulty = "easy" | "medium" | "hard";
 
 /** نمط أسئلة (`adr/0069`) بترتيبه داخل صعوبته — الأول الأصعب. */
-export type PatternRow = { id: string; name: string; difficulty: Difficulty; questions: number };
+export type PatternRow = {
+  id: string;
+  name: string;
+  difficulty: Difficulty;
+  questions: number;
+  /** خصم الفتح على كل حديث (adr/0073). فارغ = الفتح بلا خصم. */
+  openingDeduction: number | null;
+};
 
 export type QuestionRow = {
   id: string;
@@ -118,7 +125,7 @@ export type ResultRow = {
 
 type Track = { id: string; name: string };
 
-const EXAM_TYPE = { remote: "عن بعد", oral: "شفهي حضوري" } as const;
+const EXAM_TYPE = { remote: "عن بعد", oral: "شفهي حضوري", trial: "تجريبي" } as const;
 const EXAM_STAGE = { interim: "مرحلي", final: "نهائي" } as const;
 const QUESTION_TYPE = { single: "مفرد", multiple: "متعدد", true_false: "صح وخطأ", open: "مفتوح" } as const;
 const USAGE = { remote: "عن بعد", oral: "شفهي", both: "كلاهما" } as const;
@@ -184,6 +191,15 @@ export function ExamsView({
 // ══ ١ · الاختبارات وإعداداتها ══
 
 function settingsSummary(e: ExamSettings, exams: ExamSettings[]): string {
+  if (e.examType === "trial") {
+    const window = [e.opensOn ? `من ${e.opensOn}` : null, e.closesOn ? `إلى ${e.closesOn}` : null].filter(Boolean).join(" ");
+    return [
+      `${formatNumber(e.questionCount)} سؤالاً شفهياً مما بلغه`,
+      `${formatNumber(e.maxAttempts ?? 1)} محاولات`,
+      "بلا وقتٍ ولا درجة",
+      window || "بلا نافذة",
+    ].join(" · ");
+  }
   const parts = [`الاجتياز ${pct(e.passPercentage)}`, `${formatNumber(e.questionCount)} سؤالاً`];
   if (e.entryPercentage !== null) parts.push(`الدخول بإنجاز ${pct(e.entryPercentage)}`);
   const pre = exams.find((x) => x.id === e.prerequisiteExamId);
@@ -240,6 +256,10 @@ function ExamsStep({
           {e.examType === "oral" ? (
             <Link className={styles.go} href={`/programs/${programId}/exams/${e.id}`}>
               الفرز والجلسات
+            </Link>
+          ) : e.examType === "trial" ? (
+            <Link className={styles.go} href={`/programs/${programId}/exams/${e.id}/trial`}>
+              الأرقام والإعلان
             </Link>
           ) : null}
         </span>
@@ -308,11 +328,13 @@ function ExamForm({
     }
     return next;
   }, EMPTY_FORM_STATE);
-  const [examType, setExamType] = useState<"remote" | "oral">(exam?.examType ?? "remote");
+  const [examType, setExamType] = useState<ExamSettings["examType"]>(exam?.examType ?? "remote");
+  const trial = examType === "trial";
   const [count, setCount] = useState(String(exam?.questionCount ?? EXAM_DEFAULTS.questionCount));
   const f = state.fieldErrors;
   const p = exam ? `e-${exam.id}-` : "new-";
-  const others = exams.filter((x) => x.id !== exam?.id);
+  // الشرط اختبارٌ له اجتياز: لا تجريبي.
+  const others = exams.filter((x) => x.id !== exam?.id && x.examType !== "trial");
 
   return (
     <StepForm title={exam ? "الإعدادات" : "تعريف اختبار"} action={action} state={state}>
@@ -340,10 +362,11 @@ function ExamForm({
             id={`${p}type`}
             name="examType"
             value={examType}
-            onChange={(e) => setExamType(e.target.value as "remote" | "oral")}
+            onChange={(e) => setExamType(e.target.value as ExamSettings["examType"])}
           >
             <option value="remote">عن بعد</option>
             <option value="oral">شفهي حضوري</option>
+            <option value="trial">تجريبي — بلا درجة، يختبره غيره على جواله</option>
           </Select>
         </Field>
       )}
@@ -355,7 +378,7 @@ function ExamForm({
           defaultValue={exam?.stage ?? (examType === "oral" ? "final" : "interim")}
         >
           {examType === "oral" ? null : <option value="interim">مرحلي</option>}
-          <option value="final">نهائي</option>
+          {trial ? null : <option value="final">نهائي</option>}
         </Select>
       </Field>
       <Field id={`${p}track`} label="المسار" hint="فارغ = كل المسارات.">
@@ -369,6 +392,11 @@ function ExamForm({
         </Select>
       </Field>
 
+      {trial ? (
+        // التجريبي (adr/0073): بلا شرطٍ ولا نسبة دخولٍ ولا اجتياز — أسئلته مما بلغه المشارك.
+        <input type="hidden" name="passPercentage" value={0} />
+      ) : (
+      <>
       <Field id={`${p}entry`} label="نسبة الإنجاز اللازمة للدخول" hint="من الخطة. فارغ = بلا شرط." error={f?.entryPercentage}>
         <Input id={`${p}entry`} name="entryPercentage" type="number" min={0} max={100} step="any" numeric defaultValue={exam?.entryPercentage ?? ""} />
       </Field>
@@ -385,12 +413,29 @@ function ExamForm({
       <Field id={`${p}pass`} label="نسبة الاجتياز" required error={f?.passPercentage}>
         <Input id={`${p}pass`} name="passPercentage" type="number" min={0} max={100} step="any" numeric required defaultValue={exam?.passPercentage ?? EXAM_DEFAULTS.passPercentage} />
       </Field>
+      </>
+      )}
       <Field id={`${p}count`} label="عدد الأسئلة" required error={f?.questionCount}>
         <Input id={`${p}count`} name="questionCount" type="number" min={1} numeric required value={count} onChange={(e) => setCount(e.target.value)} />
       </Field>
       <DifficultyFields prefix={p} exam={exam} count={Number(count)} hasPatterns={hasPatterns} error={f?.hardPct ?? f?.easyPct ?? f?.mediumPct} />
 
-      {examType === "remote" ? (
+      {trial ? (
+        <>
+          <p className={styles.difficultyHint}>
+            بلا وقتٍ ولا درجة: يختبره من يسلّمه المشارك جواله، ويعلّم أخطاءه بأسماء معايير الخصم. وأسئلته شفهية مما بلغه المشارك.
+          </p>
+          <Field id={`${p}attempts`} label="عدد المحاولات" required hint="تُحسب المحاولة من بدئها." error={f?.maxAttempts}>
+            <Input id={`${p}attempts`} name="maxAttempts" type="number" min={1} max={10} numeric required defaultValue={exam?.maxAttempts ?? 3} />
+          </Field>
+          <Field id={`${p}opens`} label="يُفتح يوم" hint="بتوقيت الرياض. فارغ = مفتوح." error={f?.opensOn}>
+            <Input id={`${p}opens`} name="opensOn" type="date" defaultValue={exam?.opensOn ?? ""} />
+          </Field>
+          <Field id={`${p}closes`} label="يُغلق آخر يوم" hint="المحاولة المفتوحة تُختم بالإغلاق." error={f?.closesOn}>
+            <Input id={`${p}closes`} name="closesOn" type="date" defaultValue={exam?.closesOn ?? ""} />
+          </Field>
+        </>
+      ) : examType === "remote" ? (
         <>
           <Field
             id={`${p}secs`}
@@ -727,6 +772,12 @@ function PatternsStep({
     { key: "name", header: "النمط", primary: true, render: (pt) => pt.name },
     { key: "questions", header: "الأسئلة", align: "end", render: (pt) => formatNumber(pt.questions) },
     {
+      key: "opening",
+      header: "خصم الفتح",
+      align: "end",
+      render: (pt) => (pt.openingDeduction === null ? "بلا خصم" : formatNumber(pt.openingDeduction)),
+    },
+    {
       key: "actions",
       header: "",
       align: "end",
@@ -869,10 +920,14 @@ function PatternForm({
   }, EMPTY_FORM_STATE);
   const [difficulty, setDifficulty] = useState<Difficulty>(pattern?.difficulty ?? "medium");
   const [pos, setPos] = useState(String(position || 1));
+  const [opening, setOpening] = useState(pattern?.openingDeduction === null || !pattern ? "" : String(pattern.openingDeduction));
   const f = state.fieldErrors;
   const p = pattern ? `pt-${pattern.id}-` : "pt-new-";
   const override = pattern !== null && locked;
-  const changed = override && (difficulty !== pattern.difficulty || Number(pos) !== position);
+  const openingValue = opening.trim() === "" ? null : Number(opening);
+  const changed =
+    override &&
+    (difficulty !== pattern.difficulty || Number(pos) !== position || openingValue !== pattern.openingDeduction);
 
   return (
     <StepForm title={pattern ? "النمط" : "نمط جديد"} action={action} state={state}>
@@ -906,10 +961,28 @@ function PatternForm({
           ))}
         </Select>
       </Field>
+      <Field
+        id={`${p}opening`}
+        label="خصم الفتح لكل حديث"
+        hint="إذا فتح المحكّم على المشارك حديثاً خُصم هذا من درجة السؤال. اتركه فارغاً إن كان الفتح في هذا النمط بلا خصم."
+        error={f?.openingDeduction}
+      >
+        <Input
+          id={`${p}opening`}
+          name="openingDeduction"
+          type="number"
+          min={0}
+          max={10}
+          step={0.25}
+          numeric
+          value={opening}
+          onChange={(e) => setOpening(e.target.value)}
+        />
+      </Field>
       {override ? (
         <div className={styles.lockNote}>
           <p>
-            <b>بدأ اختبارٌ موزَّع.</b> تغيير الصعوبة أو الترتيب تعديلٌ رجعي يُسجَّل بسببه.
+            <b>بدأ اختبارٌ موزَّع.</b> تغيير الصعوبة أو الترتيب أو خصم الفتح تعديلٌ رجعي يُسجَّل بسببه.
           </p>
           <Field
             id={`${p}position`}

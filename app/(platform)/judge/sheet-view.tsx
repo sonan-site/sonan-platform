@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { Button, Field, Input } from "@/components/shared/form";
+import { HadithAnswer } from "@/components/shared/hadith-answer";
 import { Modal } from "@/components/shared/modal";
+import { bumpMark, countMarks, toggleOpened } from "@/lib/exams/opening";
 import { questionScore, type JudgeSheet } from "@/lib/exams/sheet";
 import { formatNumber } from "@/lib/format";
 import { approveSheet, markQuestion } from "./actions";
@@ -38,13 +40,13 @@ export function SheetView({
   const evaluated = sheet.questions.filter((q) => q.evaluated).length;
   const all = evaluated === sheet.questions.length;
 
-  function save(questionId: string, marked: string[]) {
+  function save(questionId: string, marked: string[], opened: number[] | null = null) {
     if (onBehalf && reason.trim().length < 3) {
       setError("اذكر سبب الإدخال عن المحكّم أولاً.");
       return;
     }
     start(async () => {
-      const r = await markQuestion(sessionId, participantId, judgeId, questionId, marked, onBehalf ? reason.trim() : null);
+      const r = await markQuestion(sessionId, participantId, judgeId, questionId, marked, onBehalf ? reason.trim() : null, opened);
       if (r.error) setError(r.error);
       else if (r.sheet) {
         setError(null);
@@ -107,24 +109,50 @@ export function SheetView({
               </span>
             </p>
             {q.pattern ? <p className={styles.pattern}>{q.pattern}</p> : null}
-            {q.answer ? <p className={styles.answer}>{q.answer}</p> : null}
+            <HadithAnswer
+              answer={q.answer}
+              openingWords={q.openingWords}
+              opened={q.opened}
+              disabled={pending || sheet.approved}
+              onToggle={sheet.approved ? undefined : (index) => save(q.id, q.marked, toggleOpened(q.opened, index))}
+            />
+            {q.openingWords && q.opened.length > 0 ? (
+              <p className={styles.muted}>
+                {q.openingDeduction
+                  ? `الفتح: −${formatNumber(q.openingDeduction)} لكل حديث`
+                  : "الفتح في هذا النمط بلا خصم"}
+              </p>
+            ) : null}
 
             <div className={styles.criteria} role="group" aria-label={`خصومات السؤال ${formatNumber(i + 1)}`}>
               {q.criteria.map((c) => {
-                const on = q.marked.includes(c.id);
+                const times = countMarks(q.marked).get(c.id) ?? 0;
                 return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-pressed={on}
-                    className={`${styles.chip} ${on ? styles.chipOn : ""}`}
-                    disabled={pending || sheet.approved}
-                    onClick={() => save(q.id, on ? q.marked.filter((x) => x !== c.id) : [...q.marked, c.id])}
-                    title={c.description ?? undefined}
-                  >
-                    {c.label} −{formatNumber(c.value)}
-                    {c.archived ? " (مؤرشف)" : ""}
-                  </button>
+                  <span key={c.id} className={styles.counter}>
+                    <button
+                      type="button"
+                      aria-pressed={times > 0}
+                      className={`${styles.chip} ${times > 0 ? styles.chipOn : ""}`}
+                      disabled={pending || sheet.approved || times >= 20}
+                      onClick={() => save(q.id, bumpMark(q.marked, c.id, 1))}
+                      title={c.description ?? undefined}
+                    >
+                      {c.label} −{formatNumber(c.value)}
+                      {times > 1 ? ` ×${formatNumber(times)}` : ""}
+                      {c.archived ? " (مؤرشف)" : ""}
+                    </button>
+                    {times > 0 && !sheet.approved ? (
+                      <button
+                        type="button"
+                        className={styles.less}
+                        disabled={pending}
+                        aria-label={`أنقص «${c.label}» مرة`}
+                        onClick={() => save(q.id, bumpMark(q.marked, c.id, -1))}
+                      >
+                        −
+                      </button>
+                    ) : null}
+                  </span>
                 );
               })}
               {onReplace && !q.evaluated && !sheet.approved ? (

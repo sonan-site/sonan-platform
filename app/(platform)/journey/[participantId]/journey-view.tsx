@@ -124,6 +124,8 @@ export type JourneyExam = {
   open: boolean;
   /** أول موانعه — فارغ = يدخل الآن. */
   blocker: string | null;
+  /** التجريبي (`adr/0073`): بلا درجة، يختبره أحد أهله على جواله. */
+  trial: boolean;
 };
 
 const PACE_CLASS: Record<Pace["tone"], string> = {
@@ -1066,6 +1068,7 @@ function ExamCard({ participantId, exam }: { participantId: string; exam: Journe
         <h2 id={`exam-${exam.id}`} className={styles.examHotTitle}>
           {exam.open ? `لك محاولةٌ لم تكتمل في ${exam.name}` : `${exam.name} متاحٌ لك`}
         </h2>
+        {exam.trial ? <p>جرّب الاختبار النهائي قبل موعده: يختبرك أحد أهلك أو زملائك على جوالك، ولا يُحتسب في درجتك.</p> : null}
         <dl className={styles.examFacts}>
           {left !== null && exam.maxAttempts !== null ? (
             <div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BANK_HEADERS, BANK_PATTERN_HEADERS, bankTemplateCsv, parseBankTable } from "./bank-import";
+import { BANK_HEADERS, BANK_ORAL_HEADERS, BANK_PATTERN_HEADERS, bankTemplateCsv, parseBankTable } from "./bank-import";
 import { parseCsv } from "@/lib/plans/import";
 
 const tracks = [{ id: "t1", name: "المسار الأول" }];
@@ -147,7 +147,7 @@ describe("استيراد بنك الأسئلة", () => {
     });
 
     it("والقالب بلا أنماط بلا الأعمدة الثلاثة", () => {
-      expect(parseCsv(bankTemplateCsv().replace(/^﻿/, ""))[0]).toEqual([...BANK_HEADERS]);
+      expect(parseCsv(bankTemplateCsv().replace(/^﻿/, ""))[0]).toEqual([...BANK_HEADERS, ...BANK_ORAL_HEADERS]);
     });
 
     it("**النمط باسمه بلا تشكيل ولا «ال»**، وفارغه بلا نمط", () => {
@@ -209,6 +209,44 @@ describe("استيراد بنك الأسئلة", () => {
       expect(parsed.ok ? [] : parsed.errors).toEqual([
         "السطر 2: البرنامج بلا أنماط — أضفها من «أنماط الأسئلة» أو أفرغ عمود النمط.",
       ]);
+    });
+  });
+
+  describe("كلمات الفتح وأحاديث السؤال (adr/0073)", () => {
+    const oralHead = [...BANK_HEADERS, ...BANK_ORAL_HEADERS] as string[];
+    const oral = (over: Record<string, string> = {}) =>
+      oralHead.map((h) =>
+        ({ "رقم الوحدة": "3", "الاستعمال": "شفهي", "السؤال": "اقرأ ثم أكمل التالي", "النوع": "مفتوح",
+           "الجواب للمحكّم": "حديث أ\n\nحديث ب", ...over })[h] ?? "",
+      );
+
+    it("**سطرٌ لكل حديث** يُقبل، وأرقام الأحاديث بالفاصلة العربية تُرتَّب بلا تكرار", () => {
+      const parsed = parseBankTable([oralHead, oral({ "كلمات الفتح": "مفتاح أ\nمفتاح ب", "أحاديث السؤال": "٣، ٢، 3" })], tracks);
+      expect(parsed.ok ? [parsed.rows[0]!.opening_words, parsed.rows[0]!.unit_sequences] : parsed.errors).toEqual([
+        "مفتاح أ\nمفتاح ب",
+        [2, 3],
+      ]);
+    });
+
+    it("**عدد الأسطر غير عدد الأحاديث** يُرفض بسطره", () => {
+      const parsed = parseBankTable([oralHead, oral({ "كلمات الفتح": "مفتاح أ" })], tracks);
+      expect(parsed.ok ? null : parsed.errors).toEqual([
+        "السطر 2: كلمات الفتح سطرٌ لكل حديثٍ في الجواب — عدد الأسطر 1 وعدد الأحاديث 2.",
+      ]);
+    });
+
+    it("رقمٌ غير صحيح في أحاديث السؤال يُرفض، والفتح على سؤال خيارات يُرفض", () => {
+      const choice = [...remote(), "مفتاح", ""];
+      const parsed = parseBankTable([oralHead, oral({ "أحاديث السؤال": "2، ب" }), choice], tracks);
+      expect(parsed.ok ? null : parsed.errors).toEqual([
+        "السطر 2: أحاديث السؤال أرقامٌ صحيحة من 1 بينها فاصلة.",
+        "السطر 3: كلمات الفتح للسؤال الشفهي المفتوح وحده.",
+      ]);
+    });
+
+    it("بلا العمودين يُقرأ كما كان", () => {
+      const parsed = parseBankTable([oralHead, oral()], tracks);
+      expect(parsed.ok && parsed.rows[0]!.opening_words === undefined && parsed.rows[0]!.unit_sequences === undefined).toBe(true);
     });
   });
 });

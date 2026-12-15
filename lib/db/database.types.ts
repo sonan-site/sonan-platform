@@ -1269,6 +1269,7 @@ export type Database = {
           evaluated_at: string
           evaluation_id: string
           id: string
+          opened: number[]
           question_id: string
           updated_at: string
         }
@@ -1279,6 +1280,7 @@ export type Database = {
           evaluated_at?: string
           evaluation_id: string
           id?: string
+          opened?: number[]
           question_id: string
           updated_at?: string
         }
@@ -1288,6 +1290,7 @@ export type Database = {
           evaluated_at?: string
           evaluation_id?: string
           id?: string
+          opened?: number[]
           question_id?: string
           updated_at?: string
         }
@@ -1315,6 +1318,7 @@ export type Database = {
           deleted_at: string | null
           evaluation_answer_id: string
           id: string
+          times: number
           updated_at: string
         }
         ComputedFields: never
@@ -1324,6 +1328,7 @@ export type Database = {
           deleted_at?: string | null
           evaluation_answer_id: string
           id?: string
+          times?: number
           updated_at?: string
         }
         Update: {
@@ -1332,6 +1337,7 @@ export type Database = {
           deleted_at?: string | null
           evaluation_answer_id?: string
           id?: string
+          times?: number
           updated_at?: string
         }
         Relationships: [
@@ -2995,6 +3001,7 @@ export type Database = {
           difficulty: Database["public"]["Enums"]["question_difficulty"]
           id: string
           name: string
+          opening_deduction: number | null
           program_id: string
           sort_order: number
           updated_at: string
@@ -3006,6 +3013,7 @@ export type Database = {
           difficulty: Database["public"]["Enums"]["question_difficulty"]
           id?: string
           name: string
+          opening_deduction?: number | null
           program_id: string
           sort_order?: number
           updated_at?: string
@@ -3016,6 +3024,7 @@ export type Database = {
           difficulty?: Database["public"]["Enums"]["question_difficulty"]
           id?: string
           name?: string
+          opening_deduction?: number | null
           program_id?: string
           sort_order?: number
           updated_at?: string
@@ -3037,6 +3046,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          opening_words: string | null
           parent_question_id: string | null
           pattern_id: string | null
           program_id: string
@@ -3044,6 +3054,7 @@ export type Database = {
           score: number
           text: string
           track_id: string | null
+          unit_sequences: number[] | null
           updated_at: string
           usage: Database["public"]["Enums"]["question_usage"]
         }
@@ -3054,6 +3065,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          opening_words?: string | null
           parent_question_id?: string | null
           pattern_id?: string | null
           program_id: string
@@ -3061,6 +3073,7 @@ export type Database = {
           score?: number
           text: string
           track_id?: string | null
+          unit_sequences?: number[] | null
           updated_at?: string
           usage?: Database["public"]["Enums"]["question_usage"]
         }
@@ -3070,6 +3083,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          opening_words?: string | null
           parent_question_id?: string | null
           pattern_id?: string | null
           program_id?: string
@@ -3077,6 +3091,7 @@ export type Database = {
           score?: number
           text?: string
           track_id?: string | null
+          unit_sequences?: number[] | null
           updated_at?: string
           usage?: Database["public"]["Enums"]["question_usage"]
         }
@@ -3154,6 +3169,8 @@ export type Database = {
           deleted_at: string | null
           id: string
           is_skipped: boolean
+          marks: Json
+          opened: number[]
           question_id: string
           selected_option_ids: string[]
           text_opened_at: string | null
@@ -3167,6 +3184,8 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           is_skipped?: boolean
+          marks?: Json
+          opened?: number[]
           question_id: string
           selected_option_ids?: string[]
           text_opened_at?: string | null
@@ -3179,6 +3198,8 @@ export type Database = {
           deleted_at?: string | null
           id?: string
           is_skipped?: boolean
+          marks?: Json
+          opened?: number[]
           question_id?: string
           selected_option_ids?: string[]
           text_opened_at?: string | null
@@ -4138,6 +4159,8 @@ export type Database = {
         Returns: boolean
       }
       fn_age_years: { Args: { p_birth: string }; Returns: number }
+      fn_announce_trial: { Args: { p_exam_id: string }; Returns: number }
+      fn_answer_blocks: { Args: { p_text: string }; Returns: number }
       fn_answer_correct: {
         Args: { p_question_id: string; p_selected: string[] }
         Returns: boolean
@@ -4506,6 +4529,10 @@ export type Database = {
         }
         Returns: number
       }
+      fn_draw_fits: {
+        Args: { p_book: boolean; p_id: string }
+        Returns: boolean
+      }
       fn_draw_oral: {
         Args: { p_exam_id: string; p_participant_id: string }
         Returns: string[]
@@ -4809,6 +4836,7 @@ export type Database = {
         Args: {
           p_criterion_ids: string[]
           p_judge_id?: string
+          p_opened?: number[]
           p_participant_id: string
           p_question_id: string
           p_reason?: string
@@ -5017,6 +5045,7 @@ export type Database = {
           closes_at: string
           entry_percentage: number
           exam_id: string
+          exam_type: Database["public"]["Enums"]["exam_type"]
           max_attempts: number
           max_skips: number
           name: string
@@ -5114,6 +5143,30 @@ export type Database = {
       fn_my_tracks_for_age: {
         Args: { p_program_id: string }
         Returns: string[]
+      }
+      fn_my_trial_locked: {
+        Args: { p_attempt_id: string }
+        Returns: {
+          attempt_no: number
+          created_at: string
+          current_index: number
+          current_started_at: string
+          deleted_at: string | null
+          exam_id: string
+          id: string
+          participant_id: string
+          question_ids: string[]
+          skips_used: number
+          started_at: string
+          submitted_at: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "remote_attempts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       fn_my_voices: {
         Args: Record<PropertyKey, never>
@@ -5858,6 +5911,22 @@ export type Database = {
           track_id: string
         }[]
       }
+      fn_trial_finish: { Args: { p_attempt_id: string }; Returns: Json }
+      fn_trial_mark: {
+        Args: {
+          p_attempt_id: string
+          p_criterion_ids: string[]
+          p_opened: number[]
+          p_question_id: string
+        }
+        Returns: Json
+      }
+      fn_trial_result: { Args: { p_attempt_id: string }; Returns: Json }
+      fn_trial_state: {
+        Args: { p_attempt_id: string; p_index?: number }
+        Returns: Json
+      }
+      fn_trial_stats: { Args: { p_exam_id: string }; Returns: Json }
       fn_undo_mark: {
         Args: { p_day: number; p_field_id: string; p_participant_id: string }
         Returns: Json
@@ -5972,7 +6041,7 @@ export type Database = {
       change_direction: "up" | "down"
       commitment_status: "completed" | "exempt" | "stumbled"
       exam_stage: "interim" | "final"
-      exam_type: "remote" | "oral"
+      exam_type: "remote" | "oral" | "trial"
       field_kind: "ranged" | "counted" | "explicit"
       gender: "male" | "female"
       notification_status: "pending" | "sent" | "failed" | "read"
@@ -6141,7 +6210,7 @@ export const Constants = {
       change_direction: ["up", "down"],
       commitment_status: ["completed", "exempt", "stumbled"],
       exam_stage: ["interim", "final"],
-      exam_type: ["remote", "oral"],
+      exam_type: ["remote", "oral", "trial"],
       field_kind: ["ranged", "counted", "explicit"],
       gender: ["male", "female"],
       notification_status: ["pending", "sent", "failed", "read"],

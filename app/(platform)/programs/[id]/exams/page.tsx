@@ -98,7 +98,7 @@ export default async function ExamsPage({
     db.rpc("fn_exam_lock_state", { p_program_id: id }),
     db
       .from("question_patterns")
-      .select("id, name, difficulty, sort_order")
+      .select("id, name, difficulty, sort_order, opening_deduction")
       .eq("program_id", id)
       .is("deleted_at", null)
       .order("sort_order")
@@ -208,6 +208,7 @@ export default async function ExamsPage({
     name: pt.name,
     difficulty: pt.difficulty,
     questions: patternCounts[i]!.count ?? 0,
+    openingDeduction: pt.opening_deduction === null ? null : Number(pt.opening_deduction),
   }));
 
   const questions: QuestionRow[] = pageRows.map((row) => {

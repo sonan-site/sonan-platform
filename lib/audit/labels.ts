@@ -29,6 +29,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   evaluation_reopened: "إعادة فتح تقييم محكّم",
   exam_settings_changed: "تعديل إعدادات اختبار",
   question_pattern_changed: "تعديل نمط أسئلة",
+  trial_announced: "إعلان اختبار تجريبي",
   qualification_corrected: "تصحيح فرز مشارك",
   session_judge_removed: "إخراج محكّم من لجنة",
   evaluation_marked: "تقييم محكّم لسؤال",

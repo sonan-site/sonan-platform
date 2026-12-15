@@ -1,3 +1,4 @@
+import { splitHadiths } from "./opening";
 import { toLatinDigits } from "@/lib/format";
 import { normalizeName } from "@/lib/plans/import";
 
@@ -40,6 +41,10 @@ export type BankRow = {
   ref?: string;
   /** معرّف أصله في الملف. */
   parent_ref?: string;
+  /** مفتاح كل حديثٍ في الجواب، سطرٌ لكل حديث (adr/0073). */
+  opening_words?: string;
+  /** أحاديث السؤال كلها بأرقام وحداتها — لمنع سؤالين متداخلين في ورقة (adr/0073). */
+  unit_sequences?: number[];
 };
 
 export type BankPattern = { id: string; name: string };
@@ -67,6 +72,11 @@ export const BANK_HEADERS = [
 
 /** أعمدة الأنماط والتبعية — اختيارية، ويضيفها القالب متى كانت للبرنامج أنماط. */
 export const BANK_PATTERN_HEADERS = ["النمط", "المعرّف", "الأصل"] as const;
+
+/** أعمدة الشفهي (adr/0073) — اختيارية: مفاتيح الفتح، وأحاديث السؤال مفصولةً بفواصل. */
+export const BANK_ORAL_HEADERS = ["كلمات الفتح", "أحاديث السؤال"] as const;
+const MAX_SEQUENCES = 60;
+
 
 const USAGES: Record<string, BankUsage> = {
   [normalizeName("عن بعد")]: "remote",
@@ -110,6 +120,9 @@ export function bankTemplateCsv(patterns: { name: string }[] = []): string {
         "علقمة بن وقاص", "الأسود بن يزيد", "", "", "", "", "1", name(0), "", "أ1"],
     ];
   }
+  // أعمدة الشفهي (adr/0073) في آخر القالب: مثالها على السؤال الشفهي وحده.
+  head = [...head, ...BANK_ORAL_HEADERS];
+  rows = rows.map((r, i) => [...r, ...(i === 3 ? ["عن عمر بن الخطاب رضي الله عنه قال", "1"] : ["", ""])]);
   const quote = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return "\ufeff" + [head, ...rows].map((r) => r.map(quote).join(",")).join("\r\n");
 }
@@ -184,6 +197,21 @@ export function parseBankTable(
     if (text.length < 3) return fail("نصّ السؤال مطلوب.");
 
     const answer = cell(row, "الجواب للمحكّم");
+
+    const opening = cell(row, "كلمات الفتح");
+    const seqText = cell(row, "أحاديث السؤال");
+    let sequences: number[] | undefined;
+    if (seqText) {
+      const parts = seqText.split(/[،,؛;\s]+/).filter(Boolean);
+      const nums = parts.map(Number);
+      if (nums.some((n) => !Number.isInteger(n) || n < 1)) return fail("أحاديث السؤال أرقامٌ صحيحة من 1 بينها فاصلة.");
+      sequences = [...new Set(nums)].sort((a, b) => a - b);
+      if (sequences.length > MAX_SEQUENCES) return fail(`أحاديث السؤال ${MAX_SEQUENCES} رقماً فأقل.`);
+    }
+    const oralExtra = {
+      ...(opening ? { opening_words: opening } : {}),
+      ...(sequences ? { unit_sequences: sequences } : {}),
+    };
     if (usage !== "remote" && answer.length === 0) return fail("الجواب للمحكّم مطلوب لما يدخل الشفهي.");
     if (answer.length > ANSWER_MAX) {
       return fail(`الجواب للمحكّم ${ANSWER_MAX} حرف فأقل — طوله ${answer.length}.`);
@@ -193,7 +221,14 @@ export function parseBankTable(
       const scoreText = cell(row, "الدرجة");
       const score = scoreText === "" ? 1 : Number(scoreText);
       if (!(score > 0)) return fail("الدرجة عددٌ موجب.");
-      push({ track_id: trackId, usage, unit_sequence: unit, text, type: "open", score, answer, options: [] });
+      if (opening) {
+        const lines = opening.split("\n").filter((l) => l.trim() !== "").length;
+        const blocks = splitHadiths(answer).length;
+        if (lines !== blocks) {
+          return fail(`كلمات الفتح سطرٌ لكل حديثٍ في الجواب — عدد الأسطر ${lines} وعدد الأحاديث ${blocks}.`);
+        }
+      }
+      push({ track_id: trackId, usage, unit_sequence: unit, text, type: "open", score, answer, options: [], ...oralExtra });
       return;
     }
 
@@ -205,8 +240,18 @@ export function parseBankTable(
     const score = scoreText === "" ? 1 : Number(scoreText);
     if (!(score > 0)) return fail("الدرجة عددٌ موجب.");
 
+    if (opening) return fail("كلمات الفتح للسؤال الشفهي المفتوح وحده.");
     const correct = cell(row, "الصحيح");
-    const base = { track_id: trackId, usage, unit_sequence: unit, text, type, score, answer };
+    const base = {
+      track_id: trackId,
+      usage,
+      unit_sequence: unit,
+      text,
+      type,
+      score,
+      answer,
+      ...(sequences ? { unit_sequences: sequences } : {}),
+    };
 
     if (type === "true_false") {
       const tf = normalizeName(correct) === normalizeName("صح") ? "صح" : normalizeName(correct) === normalizeName("خطأ") ? "خطأ" : null;

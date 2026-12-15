@@ -54,7 +54,7 @@ const examSchema = z
     examId: z.uuid().optional(),
     trackId: z.uuid().optional(),
     name: z.string().trim().min(2, "اسم الاختبار مطلوب").max(80, "الاسم لا يزيد عن 80 حرفاً"),
-    examType: z.enum(["remote", "oral"]),
+    examType: z.enum(["remote", "oral", "trial"]),
     stage: z.enum(["interim", "final"]),
     passPercentage: z.coerce.number().min(0, "بين 0 و100").max(100, "بين 0 و100"),
     questionCount: z.coerce.number().int().positive("عدد الأسئلة عدد موجب"),
@@ -79,10 +79,12 @@ const examSchema = z
     path: ["secondsPerQuestion"],
     message: "زمن السؤال مطلوب للاختبار عن بعد",
   })
-  .refine((v) => v.examType !== "remote" || v.maxAttempts !== undefined, {
+  .refine((v) => v.examType === "oral" || v.maxAttempts !== undefined, {
     path: ["maxAttempts"],
-    message: "عدد المحاولات مطلوب للاختبار عن بعد",
+    message: "عدد المحاولات مطلوب",
   })
+  // التجريبي (adr/0073): في المرحلة الأولى، بلا شرطٍ ولا نسبة دخول — يدخله كل مشارك بما بلغه.
+  .refine((v) => v.examType !== "trial" || v.stage === "interim", { path: ["stage"], message: "التجريبي مرحليٌّ دائماً" })
   .refine((v) => v.examType !== "oral" || v.judgeCount !== undefined, {
     path: ["judgeCount"],
     message: "عدد المحكّمين مطلوب للشفهي",
@@ -151,24 +153,28 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
   if (denied) return denied;
 
   const remote = v.examType === "remote";
+  const trial = v.examType === "trial";
+  // عن بعد والتجريبي لهما نافذةٌ ومحاولات، والشفهي لجنةٌ ولحظة احتساب.
+  const windowed = remote || trial;
   const row = {
     track_id: v.trackId ?? null,
     name: v.name,
     stage: v.stage,
-    pass_percentage: v.passPercentage,
+    // التجريبي بلا درجة ولا اجتياز: الصفر حفظٌ للعمود الإلزامي لا نسبةٌ تُعرض.
+    pass_percentage: trial ? 0 : v.passPercentage,
     question_count: v.questionCount,
-    entry_percentage: v.entryPercentage ?? null,
-    prerequisite_exam_id: v.prerequisiteExamId ?? null,
+    entry_percentage: trial ? null : (v.entryPercentage ?? null),
+    prerequisite_exam_id: trial ? null : (v.prerequisiteExamId ?? null),
     seconds_per_question: remote ? (v.secondsPerQuestion ?? null) : null,
     max_skips: remote ? (v.maxSkips ?? 0) : null,
-    max_attempts: remote ? (v.maxAttempts ?? null) : null,
+    max_attempts: windowed ? (v.maxAttempts ?? null) : null,
     scope_from_pct: remote ? (v.scopeFromPct ?? null) : null,
     scope_to_pct: remote ? (v.scopeToPct ?? null) : null,
-    opens_at: remote && v.opensOn ? riyadhDayStart(v.opensOn) : null,
-    closes_at: remote && v.closesOn ? riyadhDayEnd(v.closesOn) : null,
-    eligibility_at: !remote && v.eligibilityOn ? riyadhDayEnd(v.eligibilityOn) : null,
-    judge_count: remote ? null : (v.judgeCount ?? null),
-    award_percentage: remote ? null : (v.awardPercentage ?? null),
+    opens_at: windowed && v.opensOn ? riyadhDayStart(v.opensOn) : null,
+    closes_at: windowed && v.closesOn ? riyadhDayEnd(v.closesOn) : null,
+    eligibility_at: !windowed && v.eligibilityOn ? riyadhDayEnd(v.eligibilityOn) : null,
+    judge_count: windowed ? null : (v.judgeCount ?? null),
+    award_percentage: windowed ? null : (v.awardPercentage ?? null),
     difficulty_easy_pct: v.easyPct ?? null,
     difficulty_medium_pct: v.mediumPct ?? null,
     difficulty_hard_pct: v.hardPct ?? null,
@@ -184,7 +190,9 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
         difficulty_medium_pct: row.difficulty_medium_pct,
         difficulty_hard_pct: row.difficulty_hard_pct,
       };
-      const locked = remote
+      const locked = trial
+        ? { ...difficulty, question_count: row.question_count, track_id: row.track_id }
+        : remote
         ? { ...difficulty, pass_percentage: row.pass_percentage, question_count: row.question_count,
             seconds_per_question: row.seconds_per_question, max_skips: row.max_skips, track_id: row.track_id,
             scope_from_pct: row.scope_from_pct, scope_to_pct: row.scope_to_pct, entry_percentage: row.entry_percentage }
@@ -238,6 +246,9 @@ const questionSchema = z.object({
   parent_question_id: z.uuid().nullable().optional(),
   ref: z.string().max(60).optional(),
   parent_ref: z.string().max(60).optional(),
+  // adr/0073: مفاتيح الفتح سطرٌ لكل حديث، وأحاديث السؤال لمنع التداخل. غيابهما يُبقي المحفوظ.
+  opening_words: z.string().max(ANSWER_MAX).optional(),
+  unit_sequences: z.array(z.number().int().positive()).max(60).optional(),
 });
 
 /** سؤالٌ بخياراته — جديدٌ أو معدَّل. والقاعدة تفرض الاتساق وتقول الخطأ. */
@@ -449,6 +460,7 @@ const patternSchema = z.object({
   name: z.string().trim().min(2, "اسم النمط من حرفين").max(60, "لا يزيد عن 60 حرفاً"),
   difficulty: DIFFICULTY,
   position: optionalNumber(z.number().int().min(1, "من 1")),
+  openingDeduction: optionalNumber(z.number().min(0, "من 0").max(10, "لا يزيد عن 10")),
   overrideReason: z.string().trim().max(500, "السبب لا يزيد عن 500 حرف").optional(),
 });
 
@@ -489,6 +501,7 @@ export async function savePattern(_prev: FormState, form: FormData): Promise<For
     name: form.get("name"),
     difficulty: form.get("difficulty"),
     position: text("position"),
+    openingDeduction: text("openingDeduction"),
     overrideReason: text("overrideReason"),
   });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
@@ -503,6 +516,7 @@ export async function savePattern(_prev: FormState, form: FormData): Promise<For
       name: v.name,
       difficulty: v.difficulty,
       sort_order: await nextOrder(db, v.programId, v.difficulty),
+      opening_deduction: v.openingDeduction ?? null,
     });
     if (error) return { error: patternMessage(error, "تعذّرت إضافة النمط.") };
     examsPath(v.programId);
@@ -524,6 +538,8 @@ export async function savePattern(_prev: FormState, form: FormData): Promise<For
     .from("question_patterns")
     .update({
       name: v.name,
+      // بلا سببٍ رجعي يُحفظ مباشرة، والحارس يرفضه إن تغيّر بعد القفل.
+      ...(v.overrideReason ? {} : { opening_deduction: v.openingDeduction ?? null }),
       ...(moved ? { difficulty: v.difficulty, sort_order: await nextOrder(db, v.programId, v.difficulty) } : {}),
     })
     .eq("id", v.patternId)
@@ -535,7 +551,11 @@ export async function savePattern(_prev: FormState, form: FormData): Promise<For
   if (v.overrideReason) {
     const { error: overrideError } = await db.rpc("fn_override_pattern", {
       p_pattern_id: v.patternId,
-      p_changes: { difficulty: v.difficulty, ...(v.position ? { position: v.position } : {}) } as unknown as Json,
+      p_changes: {
+        difficulty: v.difficulty,
+        opening_deduction: v.openingDeduction ?? "",
+        ...(v.position ? { position: v.position } : {}),
+      } as unknown as Json,
       p_reason: v.overrideReason,
     });
     examsPath(v.programId);

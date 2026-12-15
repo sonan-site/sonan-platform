@@ -4,10 +4,11 @@ import { ErrorState } from "@/components/shared/states";
 import { getSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/db/server";
 import { ExamRunner } from "./exam-runner";
+import { TrialRunner } from "./trial-runner";
 import styles from "./exam.module.css";
 
 /**
- * الاختبار عن بعد للمشارك (`adr/0048` · `adr/0070`): التعليمات ثم الورقة. والبوّابة
+ * الاختبار عن بعد للمشارك (`adr/0048` · `adr/0070`) والتجريبي (`adr/0073`): التعليمات ثم الورقة. والبوّابة
  * والمحاولات من `fn_my_exams` — المصدر نفسه الذي يرفض به البدء.
  */
 export default async function ExamPage({ params }: { params: Promise<{ participantId: string; examId: string }> }) {
@@ -29,6 +30,17 @@ export default async function ExamPage({ params }: { params: Promise<{ participa
       <p className={styles.back}>
         <Link href={`/journey/${participantId}`}>رحلتي</Link>
       </p>
+      {exam.exam_type === "trial" ? (
+        <TrialRunner
+          examId={examId}
+          name={exam.name}
+          maxAttempts={exam.max_attempts}
+          attempts={exam.attempts}
+          closesAt={exam.closes_at}
+          openAttemptId={exam.open_attempt_id}
+          blockers={exam.blockers ?? []}
+        />
+      ) : (
       <ExamRunner
         examId={examId}
         name={exam.name}
@@ -42,6 +54,7 @@ export default async function ExamPage({ params }: { params: Promise<{ participa
         openAttemptId={exam.open_attempt_id}
         blockers={exam.blockers ?? []}
       />
+      )}
     </div>
   );
 }

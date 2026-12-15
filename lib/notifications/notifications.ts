@@ -11,6 +11,7 @@ export const NOTIFICATION_KINDS = [
   "results_published",
   "profile_corrected",
   "bookings_opened",
+  "trial_opened",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -56,6 +57,11 @@ export function notificationMessage(n: MyNotification): { text: string; href: st
         text: `${name} مفتوحة للحجز — احجز موعدك`,
         href: n.participantId ? `/journey/${n.participantId}/bookings` : null,
       };
+    }
+    // إعلان التجريبي (adr/0073): اسم الاختبار في `fields` (حقل `body`)، ووجهته رحلته حيث بطاقته.
+    case "trial_opened": {
+      const name = n.fields?.trim() || "الاختبار التجريبي";
+      return { text: `${name} متاحٌ لك — جرّب الاختبار النهائي قبل موعده`, href };
     }
   }
 }
