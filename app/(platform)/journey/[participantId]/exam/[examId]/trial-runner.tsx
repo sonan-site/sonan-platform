@@ -178,6 +178,8 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
   const q = questions[index]!;
   const total = questions.length;
   const unmarked = questions.filter((x) => !x.marked).length;
+  /** ما لم يُعلَّم سوى الحاضر، فالحاضر يُحسب «بلا خطأ» عند الإنهاء. */
+  const unreached = unmarked - (q.marked ? 0 : 1);
   const counts = countMarks(q.marks);
   const criteria = [...initial.criteria, ...q.criteria];
 
@@ -194,13 +196,24 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
     });
   }
 
+  /** السؤال الذي وصله المختبِر وتجاوزه بلا تعليم «بلا خطأ» (adr/0075)؛ وما لم يصله يبقى «لم يُعلَّم». */
   function go(to: number) {
+    if (to > index && !q.marked) save({ ...q, marked: true, marks: [], opened: [] });
     setIndex(to);
     void visitTrialQuestion(attemptId, to + 1);
   }
 
   function finish() {
+    const current = q;
     start(async () => {
+      if (!current.marked) {
+        const m = await markTrialQuestion(attemptId, current.id, [], []);
+        if (m.error && !m.late) {
+          setConfirming(false);
+          setError(m.error);
+          return;
+        }
+      }
       const r = await finishTrial(attemptId);
       setConfirming(false);
       if (r.error) setError(r.error);
@@ -307,8 +320,8 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
 
       <Modal open={confirming} title="إنهاء الاختبار" onClose={() => setConfirming(false)}>
         <p>
-          {unmarked > 0
-            ? `بقي ${formatNumber(unmarked)} من ${formatNumber(total)} لم يُعلَّم، ويظهر في النتيجة «لم يُعلَّم». `
+          {unreached > 0
+            ? `بقي ${formatNumber(unreached)} من ${formatNumber(total)} لم تصله، ويظهر في النتيجة «لم يُعلَّم». وهذا السؤال إن لم تعلّمه يُحسب «بلا خطأ». `
             : "عُلّمت الأسئلة كلها. "}
           بعد الإنهاء لا يُعدَّل التعليم، فأعد الجوال لصاحبه ليرى نتيجته.
         </p>

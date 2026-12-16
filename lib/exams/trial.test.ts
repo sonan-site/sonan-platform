@@ -20,9 +20,21 @@ describe("التجريبي (adr/0073)", () => {
     expect(s.questions[0]).toMatchObject({ marks: ["c1", "c1"], opened: [2], openingWords: "م١\nم٢" });
   });
 
-  it("**المسلَّمة نتيجةٌ بلا درجة**، وغير المعروف يُرفض", () => {
-    const s = parseTrialState({ status: "submitted", exam: "ت", attempt_no: 1, max_attempts: 3, result: { total: 3, clean: 1, errors: [{ label: "التردد", count: "2" }] } });
-    expect(s).toMatchObject({ status: "submitted", result: { total: 3, clean: 1, errors: [{ label: "التردد", count: 2 }] } });
+  it("**المسلَّمة نتيجةٌ بدرجتها ونسبتها** (adr/0075)، وغير المعروف يُرفض", () => {
+    const s = parseTrialState({
+      status: "submitted",
+      exam: "ت",
+      attempt_no: 1,
+      max_attempts: 3,
+      result: { total: 3, clean: 1, score: "18.75", max_score: 20, percent: 93.8, errors: [{ label: "التردد", count: "2" }] },
+    });
+    expect(s).toMatchObject({
+      status: "submitted",
+      result: { total: 3, clean: 1, score: 18.75, maxScore: 20, percent: 93.8, errors: [{ label: "التردد", count: 2 }] },
+    });
+    // لا معلَّم: لا نسبة، لا صفر.
+    const none = parseTrialState({ status: "submitted", exam: "ت", attempt_no: 1, max_attempts: 3, result: { total: 3, percent: null } });
+    expect(none).toMatchObject({ result: { score: 0, maxScore: 0, percent: null } });
     expect(() => parseTrialState({ status: "x" })).toThrow();
   });
 

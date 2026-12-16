@@ -29,6 +29,10 @@ export type TrialResult = {
   clean: number;
   unmarked: number;
   opened: number;
+  /** درجة المعلَّم بحساب النهائي (adr/0075)، وأقصاها، ونسبتها؛ والنسبة فارغة إن لم يُعلَّم شيء. */
+  score: number;
+  maxScore: number;
+  percent: number | null;
   errors: { label: string; count: number }[];
   /** الأسئلة التي فيها خطأ، بنص حديثها وأخطائها. */
   mistakes: { text: string; pattern: string | null; answer: string; opened: number; errors: { label: string; count: number }[] }[];
@@ -93,6 +97,9 @@ export function parseTrialResult(raw: unknown): TrialResult {
     clean: num(r.clean),
     unmarked: num(r.unmarked),
     opened: num(r.opened),
+    score: num(r.score),
+    maxScore: num(r.max_score),
+    percent: r.percent === null || r.percent === undefined ? null : num(r.percent),
     errors: errors(r.errors),
     mistakes: Array.isArray(r.mistakes)
       ? r.mistakes.map((m) => {
