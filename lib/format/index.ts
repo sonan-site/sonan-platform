@@ -95,9 +95,25 @@ export function dateParts(value: string | Date, calendar: "hijri" | "gregory"): 
   return { day: pick("day"), month: pick("month"), year: pick("year") };
 }
 
-/** الاثنان معاً — الصيغة المعتمدة في الوثائق الرسمية للجمعية. */
-export function formatDateBoth(value: string | Date): string {
-  return `${formatDate(value)} · ${formatHijri(value)}`;
+const gregorianDayMonth = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: TIMEZONE,
+  numberingSystem: "latn",
+  calendar: "gregory",
+  month: "long",
+  day: "numeric",
+});
+
+const weekdayName = new Intl.DateTimeFormat(LOCALE, { timeZone: TIMEZONE, weekday: "long" });
+
+/**
+ * الاثنان معاً: الهجري أولاً، والميلادي تابعٌ بين قوسين بيومه وشهره بلا سنة —
+ * «6 شعبان 1448 هـ (14 يناير)». ومع `weekday` يتقدّمه اسم اليوم:
+ * «الخميس 6 شعبان 1448 هـ (14 يناير)»، لموعدٍ يهمّ صاحبه أيّ يومٍ يحضر (س-٢٥).
+ */
+export function formatDateBoth(value: string | Date, opts: { weekday?: boolean } = {}): string {
+  const d = toDate(value);
+  const day = opts.weekday ? `${weekdayName.format(d)} ` : "";
+  return `${day}${formatHijri(d)} (${gregorianDayMonth.format(d)})`;
 }
 
 /** وقت فقط: «٠٩:٤٥». */

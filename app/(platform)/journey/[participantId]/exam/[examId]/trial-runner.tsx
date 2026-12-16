@@ -176,7 +176,7 @@ export function TrialRunner({
         {last ? (
           <>
             {" "}
-            حتى <b>{formatDateBoth(last)}</b>
+            حتى <b>{formatDateBoth(last, { weekday: true })}</b>
           </>
         ) : null}
         ، وتتغيّر الأسئلة في كل محاولة، وكلها مما حفظته. وعددها عدد أسئلة نهائي مسارك ({formatNumber(questionCount)})، فإن لم تبلغ أحاديثُك

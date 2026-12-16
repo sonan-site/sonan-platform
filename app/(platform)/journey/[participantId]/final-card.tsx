@@ -32,7 +32,7 @@ function lines(f: JourneyFinal): string[] {
   if (f.sessionName && f.scheduledAt) {
     return [
       "تأهلت للاختبار النهائي.",
-      `جلستك: ${f.sessionName} — ${formatDateBoth(f.scheduledAt)}، الساعة ${formatTime(f.scheduledAt)}${f.location ? ` — ${f.location}` : ""}.`,
+      `جلستك: ${f.sessionName} — ${formatDateBoth(f.scheduledAt, { weekday: true })}، الساعة ${formatTime(f.scheduledAt)}${f.location ? ` — ${f.location}` : ""}.`,
     ];
   }
   return ["تأهلت للاختبار النهائي. يُعلن موعد جلستك ومكانها هنا."];

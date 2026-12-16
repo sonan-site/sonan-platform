@@ -1060,7 +1060,7 @@ function ExamCard({ participantId, exam }: { participantId: string; exam: Journe
   const hot = isHotExam(exam);
   const left = attemptsLeft(exam);
   const last = lastExamMoment(exam.closesAt);
-  const span = exam.opensAt && last ? `من ${formatDateBoth(exam.opensAt)} إلى ${formatDateBoth(last)}` : null;
+  const span = exam.opensAt && last ? `من ${formatDateBoth(exam.opensAt, { weekday: true })} إلى ${formatDateBoth(last, { weekday: true })}` : null;
 
   if (hot) {
     return (
@@ -1081,7 +1081,7 @@ function ExamCard({ participantId, exam }: { participantId: string; exam: Journe
           {last ? (
             <div>
               <dt>آخر موعد</dt>
-              <dd>{formatDateBoth(last)}</dd>
+              <dd>{formatDateBoth(last, { weekday: true })}</dd>
             </div>
           ) : null}
           {exam.bestPercent !== null ? (

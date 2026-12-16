@@ -47,11 +47,13 @@ describe("التاريخ", () => {
     expect(out).toMatch(/144[78]/);
   });
 
-  it("الصيغة المزدوجة تحمل التقويمين", () => {
+  it("الصيغة المزدوجة: الهجري أولاً، والميلادي بين قوسين بيومه وشهره بلا سنة (س-٢٥)", () => {
     const out = formatDateBoth(FIXED);
-    expect(out).toContain("·");
-    expect(out).toMatch(/2026/);
-    expect(out).toMatch(/144[78]/);
+    expect(out).toMatch(/^\d+ .+ 144[78] هـ \(\d+ \S+\)$/);
+    expect(out).not.toMatch(/2026/);
+    expect(out).not.toMatch(/[٠-٩]/);
+    // ٦ شعبان ١٤٤٨ = الخميس ١٤ يناير ٢٠٢٧ بأم القرى
+    expect(formatDateBoth(new Date("2027-01-14T12:00:00+03:00"), { weekday: true })).toBe("الخميس 6 شعبان 1448 هـ (14 يناير)");
   });
 
   it("صيغة الإدخال لاتينية وبتوقيت الرياض لا المتصفح", () => {
