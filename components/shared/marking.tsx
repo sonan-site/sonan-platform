@@ -35,7 +35,7 @@ export function CountButton({
         onClick={onAdd}
       >
         <span>{label}</span>
-        {hint ? <span className={styles.hint}>{hint}</span> : null}
+        {hint ? <span className={styles.hint} dir="ltr">{hint}</span> : null}
         {count > 0 ? <span className={styles.count}>×{formatNumber(count)}</span> : null}
       </button>
       <button
