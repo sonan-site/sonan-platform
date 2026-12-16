@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bumpMark, countMarks, hadithBlocks, splitHadiths, toggleOpened } from "./opening";
+import { bumpMark, countMarks, hadithBlocks, splitHadiths, splitHead } from "./opening";
 
 describe("الفتح بمفتاح الحديث (adr/0073)", () => {
   it("**الأحاديث كتلٌ بينها سطرٌ فارغ** ولو بمسافات أو CRLF", () => {
@@ -18,13 +18,31 @@ describe("الفتح بمفتاح الحديث (adr/0073)", () => {
 
   it("**المكرّر يُعدّ مرات**، والإنقاص مرةً مرة", () => {
     const m = bumpMark(bumpMark(["b"], "a", 1), "a", 1);
-    expect(countMarks(m)).toEqual(new Map([["a", 2], ["b", 1]]));
+    expect(countMarks(m)).toEqual(
+      new Map([
+        ["a", 2],
+        ["b", 1],
+      ]),
+    );
     expect(countMarks(bumpMark(m, "a", -1)).get("a")).toBe(1);
     expect(bumpMark(["b"], "a", -1)).toEqual(["b"]);
   });
 
-  it("**الفتح يُقلب لكل حديثٍ وحده**", () => {
-    expect(toggleOpened([1], 3)).toEqual([1, 3]);
-    expect(toggleOpened([1, 3], 1)).toEqual([3]);
+  it("**رأس الحديث ما بعد القوس في المفتاح**، مظلَّلاً في موضعه من النص (adr/0076)", () => {
+    const text = "عن ابن عمر، أن رسول الله ﷺ قال: «الذي تفوته صلاة العصر كأنما وتر أهله».";
+    expect(splitHead(text, "عن ابن عمر، أن رسول الله ﷺ قال: «الذي تفوته صلاة")).toEqual({
+      before: "عن ابن عمر، أن رسول الله ﷺ قال: «",
+      head: "الذي تفوته صلاة",
+      after: " العصر كأنما وتر أهله».",
+    });
+  });
+
+  it("**بلا قوس: آخر كلمتين من المفتاح**، وبلا مفتاح أو بمفتاحٍ لا يطابق النص: لا رأس", () => {
+    const text = "عن ابن عباس، أن رفع الصوت بالذكر كان على عهد النبي ﷺ.";
+    expect(splitHead(text, "عن ابن عباس، أن رفع الصوت بالذكر")?.head).toBe("الصوت بالذكر");
+    expect(splitHead(text, null)).toBeNull();
+    expect(splitHead(text, "عن أبي هريرة: «من أدرك")).toBeNull();
+    // مفتاحٌ قُصّ في وسط كلمة: يُكمَل إلى آخرها.
+    expect(splitHead("قال: «من أدرك من الصبح ركعة».", "قال: «من أدرك من الصب")?.head).toBe("من أدرك من الصبح");
   });
 });

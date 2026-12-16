@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/shared/form";
-import { HadithAnswer } from "@/components/shared/hadith-answer";
+import { CriteriaGuide, CriteriaList } from "@/components/shared/criteria-guide";
+import { AnswerBox, HadithAnswer, QuestionBox } from "@/components/shared/hadith-answer";
 import { Modal } from "@/components/shared/modal";
 import { formatDateBoth, formatNumber } from "@/lib/format";
-import { bumpMark, countMarks, toggleOpened } from "@/lib/exams/opening";
+import { bumpMark, countMarks } from "@/lib/exams/opening";
 import type { TrialQuestion, TrialResult, TrialState } from "@/lib/exams/trial";
 import { lastExamMoment } from "@/lib/participants/exam-card";
 import { finishTrial, markTrialQuestion, startTrial, visitTrialQuestion } from "./trial-actions";
@@ -23,8 +24,8 @@ function attemptsText(n: number): string {
 }
 
 /**
- * الاختبار التجريبي (`adr/0073`): البيان للمشارك، ثم يسلّم جواله للمختبِر، فيقرأ المختبِر كل سؤال وأمامه
- * نص الحديث ومفاتيحه، ويعلّم الأخطاء بأسمائها وما فتح فيه، ثم يُنهي ويعيد الجوال فيرى المشارك نتيجته بلا درجة.
+ * الاختبار التجريبي (`adr/0073`، `adr/0076`): البيان للمشارك، ثم يقرأ هو والمختبِر معايير التحكيم ويسلّمه جواله،
+ * فيقرأ المختبِر كل سؤال وأمامه الجواب ورأس كل حديث، ويعلّم الأخطاء بأسمائها، ثم يُنهي ويعيد الجوال فيرى المشارك نتيجته بلا درجة.
  */
 export function TrialRunner({
   examId,
@@ -50,6 +51,7 @@ export function TrialRunner({
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [state, setState] = useState<TrialState | null>(null);
   const [handedOver, setHandedOver] = useState(false);
+  const [readCriteria, setReadCriteria] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -72,6 +74,7 @@ export function TrialRunner({
           setState(null);
           setAttemptId(null);
           setHandedOver(false);
+          setReadCriteria(false);
           router.refresh();
         }}
       />
@@ -82,12 +85,17 @@ export function TrialRunner({
     if (!handedOver) {
       return (
         <section className={styles.intro}>
-          <h1>سلّم جوالك للمختبِر الآن</h1>
+          <h1>قبل أن تبدأ: هذا ما يُحكم به</h1>
           <p>
             المحاولة {formatNumber(state.attemptNo)} من {formatNumber(state.maxAttempts)}، فيها {formatNumber(state.questions.length)}{" "}
-            سؤالاً. أجب من حفظك بصوتك، ولا تنظر إلى الشاشة.
+            سؤالاً. اقرأ معايير التحكيم أنت والمختبِر معاً، ثم سلّمه جوالك، وأجب من حفظك بصوتك ولا تنظر إلى الشاشة.
           </p>
-          <Button variant="primary" onClick={() => setHandedOver(true)}>
+          <CriteriaList criteria={state.criteria} />
+          <label className={styles.ack}>
+            <input type="checkbox" checked={readCriteria} onChange={(e) => setReadCriteria(e.target.checked)} />
+            قرأناها أنا والمختبِر
+          </label>
+          <Button variant="primary" disabled={!readCriteria} onClick={() => setHandedOver(true)}>
             أنا المختبِر، ابدأ
           </Button>
         </section>
@@ -103,8 +111,8 @@ export function TrialRunner({
       <h1>{name}: جرّب الاختبار النهائي قبل موعده</h1>
       <h2 className={styles.sub}>لماذا؟</h2>
       <p>
-        الاختبار النهائي شفهيٌّ أمام لجنة: يقرأ عليك المحكّم السؤال، فتجيب من حفظك، ويرصد أخطاءك. والاختبار التجريبي يضعك في الموقف
-        نفسه قبل موعده، بالأسئلة نفسها وطريقتها، فتعرف:
+        الاختبار النهائي شفهيٌّ أمام لجنة: يقرأ عليك المحكّم السؤال، فتجيب من حفظك، ويرصد أخطاءك. والاختبار التجريبي يضعك في الموقف نفسه قبل
+        موعده، بالأسئلة نفسها وطريقتها، فتعرف:
       </p>
       <ul className={styles.rules}>
         <li>شكل الأسئلة وأنماطها، فلا تفاجئك يوم الاختبار.</li>
@@ -119,8 +127,8 @@ export function TrialRunner({
         <li>أجب من حفظك بصوتك، ولا تنظر إلى الشاشة.</li>
         <li>يعلّم المختبِر ما أخطأت فيه، أو «بلا خطأ»، ثم ينتقل للسؤال التالي.</li>
         <li>
-          إن عجزت عن بدء حديث قرأ عليك المختبِر مفتاحه (أول إسناده وكلماتٍ من متنه)، وتكمل أنت. وفي أسئلة «ما بعده» (اقرأ الحديث
-          ثم أكمل التالي) لا يُحسب الفتح خطأ، <b>وفي أسئلة التسميع بمفتاح الراوي يُحسب خطأً</b>، كما في الاختبار النهائي.
+          إن عجزت عن بدء حديث قرأ عليك المختبِر رأسه (كلمة أو كلمتين من متنه)، وتكمل أنت. وما يقع منك يعلّمه بمعايير التحكيم، وتقرآنها معاً قبل
+          البدء، كما في الاختبار النهائي.
         </li>
         <li>بعد آخر سؤال يضغط المختبِر «أنهِ الاختبار» ويعيد إليك جوالك، فترى نتيجتك: الأسئلة التي أخطأت فيها ونوع الخطأ.</li>
       </ol>
@@ -132,8 +140,8 @@ export function TrialRunner({
             حتى <b>{formatDateBoth(last)}</b>
           </>
         ) : null}
-        ، وتتغيّر الأسئلة في كل محاولة، وكلها مما حفظته. وعددها عدد أسئلة نهائي مسارك ({formatNumber(questionCount)})، فإن لم
-        تبلغ أحاديثُك ذلك فبقدر ما حفظته، وأقلّها ثلاثة. والمحاولة تُحسب من لحظة بدئها، فابدأها والمختبِر عندك.
+        ، وتتغيّر الأسئلة في كل محاولة، وكلها مما حفظته. وعددها عدد أسئلة نهائي مسارك ({formatNumber(questionCount)})، فإن لم تبلغ أحاديثُك
+        ذلك فبقدر ما حفظته، وأقلّها ثلاثة. والمحاولة تُحسب من لحظة بدئها، فابدأها والمختبِر عندك.
       </p>
       <p>
         <b>وصيةٌ أخيرة:</b> التجريبي لك وحدك، وصدقك فيه هو الذي يكشف لك ما تراجع.
@@ -168,7 +176,10 @@ export function TrialRunner({
   );
 }
 
-/** ورقة المختبِر: سؤالٌ في الشاشة، ونصه ومفاتيحه، والمعايير بأسمائها بلا قيمها، والتعليم يُعدَّل حتى الإنهاء. */
+/**
+ * ورقة المختبِر (`adr/0076`): سؤالٌ في الشاشة بمربعه، والجواب في مربعه ورأس كل حديثٍ مظلَّل، والمعايير بأسمائها بلا قيمها
+ * بمقاسٍ واحد، و«معايير التحكيم» يرجع إليها. والتعليم يُعدَّل حتى الإنهاء.
+ */
 function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initial: Open; onDone: (s: TrialState) => void }) {
   const [questions, setQuestions] = useState<TrialQuestion[]>(initial.questions);
   const [index, setIndex] = useState(Math.min(initial.index, initial.questions.length) - 1);
@@ -215,10 +226,7 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
         <ul className={styles.rules}>
           <li>اقرأ السؤال على المشارك كما هو، ولا تقرأ عليه نص الحديث.</li>
           <li>قارن جوابه بالنص الظاهر لك، وعلّم كل خطأ وقع فيه بعدد مراته، أو «بلا خطأ».</li>
-          <li>
-            إن عجز عن بدء حديث: اقرأ عليه الجزء الملوّن من أوله (مفتاحه)، واضغط «فتحتُ عليه»، ثم دعه يكمل. والمنصة تعرف متى يُعدّ
-            الفتح خطأ، فلا تعلّمه أنت خطأً.
-          </li>
+          <li>إن عجز عن بدء حديث: اقرأ عليه رأسه المظلَّل، ثم دعه يكمل، وعلّم ما وقع بمعايير التحكيم.</li>
           <li>بعد آخر سؤال اضغط «أنهِ الاختبار»، وأعد الجوال لصاحبه.</li>
         </ul>
       </details>
@@ -227,20 +235,13 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
         السؤال {formatNumber(index + 1)} من {formatNumber(total)}
         {unmarked > 0 ? ` · لم يُعلَّم ${formatNumber(unmarked)}` : " · عُلّمت كلها"}
       </p>
-      {q.pattern ? <p className={styles.muted}>{q.pattern}</p> : null}
-      <h1 className={styles.qText}>{q.text}</h1>
+      <CriteriaGuide criteria={criteria} />
 
-      <HadithAnswer
-        answer={q.answer}
-        openingWords={q.openingWords}
-        opened={q.opened}
-        disabled={pending}
-        onToggle={(i) => save({ ...q, marked: true, opened: toggleOpened(q.opened, i) })}
-      />
-      {q.openingWords ? (
-        <p className={styles.muted}>{q.openingIsError ? "الفتح في هذا السؤال يُعدّ خطأ." : "الفتح في هذا السؤال لا يُعدّ خطأ."}</p>
-      ) : null}
+      <h1 className={styles.srOnly}>السؤال {formatNumber(index + 1)}</h1>
+      <QuestionBox text={q.text} pattern={q.pattern} />
+      <AnswerBox answer={q.answer} openingWords={q.openingWords} />
 
+      <p className={styles.sub}>أخطاء هذا السؤال</p>
       <div className={styles.marks} role="group" aria-label="أخطاء هذا السؤال">
         {criteria.map((c) => {
           const n = counts.get(c.id) ?? 0;
@@ -252,21 +253,32 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
                 className={`${styles.mark} ${n > 0 ? styles.markOn : ""}`}
                 disabled={n >= 20}
                 title={c.description ?? undefined}
-                onClick={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, 1) })}
+                onClick={() =>
+                  save({
+                    ...q,
+                    marked: true,
+                    marks: bumpMark(q.marks, c.id, 1),
+                  })
+                }
               >
-                {c.label}
-                {n > 0 ? ` ×${formatNumber(n)}` : ""}
+                <span className={styles.markName}>{c.label}</span>
+                <span className={styles.markCount}>{n > 0 ? `×${formatNumber(n)}` : "\u00a0"}</span>
               </button>
-              {n > 0 ? (
-                <button
-                  type="button"
-                  className={styles.markLess}
-                  aria-label={`أنقص «${c.label}» مرة`}
-                  onClick={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, -1) })}
-                >
-                  −
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className={styles.markLess}
+                disabled={n === 0}
+                aria-label={`أنقص «${c.label}» مرة`}
+                onClick={() =>
+                  save({
+                    ...q,
+                    marked: true,
+                    marks: bumpMark(q.marks, c.id, -1),
+                  })
+                }
+              >
+                −
+              </button>
             </span>
           );
         })}
@@ -295,9 +307,7 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
           </Button>
         )}
       </div>
-      {index < total - 1 ? (
-        <Button onClick={() => setConfirming(true)}>أنهِ الاختبار</Button>
-      ) : null}
+      {index < total - 1 ? <Button onClick={() => setConfirming(true)}>أنهِ الاختبار</Button> : null}
 
       {error ? (
         <p role="alert" className={styles.error}>
@@ -328,7 +338,10 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
       <p className={styles.big}>
         {formatNumber(result.clean)} من {formatNumber(result.total)}
       </p>
-      <p>سؤالاً بلا خطأ.{result.unmarked > 0 ? ` ولم يُعلَّم ${formatNumber(result.unmarked)}.` : ""}</p>
+      <p>
+        سؤالاً بلا خطأ.
+        {result.unmarked > 0 ? ` ولم يُعلَّم ${formatNumber(result.unmarked)}.` : ""}
+      </p>
       {result.errors.length > 0 ? (
         <>
           <h2 className={styles.sub}>أخطاؤك بأنواعها</h2>
@@ -349,18 +362,18 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
               <li key={i}>
                 <p className={styles.qText}>{m.text}</p>
                 <p className={styles.muted}>
-                  {[...m.errors.map((e) => (e.count > 1 ? `${e.label} ×${formatNumber(e.count)}` : e.label)),
-                    ...(m.opened > 0 ? [m.opened > 1 ? `فُتح عليك ×${formatNumber(m.opened)}` : "فُتح عليك"] : [])].join(" · ")}
+                  {[
+                    ...m.errors.map((e) => (e.count > 1 ? `${e.label} ×${formatNumber(e.count)}` : e.label)),
+                    ...(m.opened > 0 ? [m.opened > 1 ? `فُتح عليك ×${formatNumber(m.opened)}` : "فُتح عليك"] : []),
+                  ].join(" · ")}
                 </p>
-                <HadithAnswer answer={m.answer} openingWords={null} opened={[]} />
+                <HadithAnswer answer={m.answer} openingWords={null} />
               </li>
             ))}
           </ol>
         </>
       ) : null}
-      <p className={styles.muted}>
-        {left > 0 ? `بقي لك ${attemptsText(left)}، والأسئلة تتغيّر في كل محاولة.` : "استعملت محاولاتك كلها."}
-      </p>
+      <p className={styles.muted}>{left > 0 ? `بقي لك ${attemptsText(left)}، والأسئلة تتغيّر في كل محاولة.` : "استعملت محاولاتك كلها."}</p>
       <Button variant="primary" onClick={onBack}>
         عُد إلى صفحة الاختبار
       </Button>

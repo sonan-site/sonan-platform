@@ -116,20 +116,32 @@
   font-size: var(--text-sm);
 }
 
+/* المعايير بمقاسٍ واحد (ق-٢٦): شبكةٌ خلاياها متساوية، والإنقاص في خليته محجوزٌ ولو خفي. */
 .criteria {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-2);
 }
 
+@media (min-width: 40rem) {
+  .criteria {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  }
+}
+
 .chip {
-  min-block-size: 2.75rem;
-  padding: var(--space-2) var(--space-3);
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  min-block-size: 4rem;
+  padding: var(--space-2);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
   background: var(--color-bg);
   color: var(--color-text);
   font: inherit;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -137,8 +149,22 @@
   transform: scale(0.97);
 }
 
+.chipName {
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+}
+
+.chipCount {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 .chipOn {
-  border-color: var(--color-danger);
+  border: 2px solid var(--color-danger);
+  background: var(--color-danger-surface);
+}
+
+.chipOn .chipCount {
   color: var(--color-danger);
   font-weight: var(--weight-bold);
 }
@@ -146,6 +172,7 @@
 .clean {
   border-color: var(--color-success);
   color: var(--color-success);
+  font-weight: var(--weight-bold);
 }
 
 .approveBar {
@@ -163,49 +190,28 @@
   font-weight: var(--weight-bold);
 }
 
-.guide {
-  margin-block-end: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-}
-
-.guide summary {
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-}
-
-.guide dl {
-  display: grid;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-}
-
-.guide dt {
-  font-weight: var(--weight-bold);
-}
-
-.guide dd {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-
 /* الخصم بعدد مرات الوقوع (adr/0073): النقرة تزيد مرة، و«−» تنقص مرة. */
+/* «−» في زاوية خليته، فالخلايا كلها بعرضٍ واحد ظهر أو خفي. */
 .counter {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+  position: relative;
+  display: grid;
 }
 
 .less {
-  min-inline-size: 2.75rem;
-  min-block-size: 2.75rem;
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-full);
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 0;
   background: transparent;
   color: var(--color-danger);
   font: inherit;
+  font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   cursor: pointer;
+}
+
+.less:disabled {
+  visibility: hidden;
 }

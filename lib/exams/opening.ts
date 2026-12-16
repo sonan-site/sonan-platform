@@ -1,8 +1,8 @@
 /**
- * الفتح بمفتاح الحديث (`adr/0073`) — منطقٌ خالص لشاشتي المحكّم والمختبِر.
+ * الجواب بأحاديثه ورؤوسها (`adr/0073`، `adr/0076`) — منطقٌ خالص لشاشتي المحكّم والمختبِر.
  *
  * «الجواب للمحكّم» أحاديث بينها سطرٌ فارغ، و«كلمات الفتح» سطرٌ لكل حديث بترتيبها. فيُعرض كل حديث
- * ومفتاحه فوقه ملوّناً يقرؤه المحكّم إن عجز المشارك، ويُعلَّم «فُتح عليه» لكل حديثٍ وحده.
+ * ورأسه مظلَّلاً في نصه، يقرؤه المحكّم إن عجز المشارك عن بدئه. والفتح يُرصد بمعايير الخصم لا بزرّ (`adr/0076`).
  */
 
 export type HadithBlock = {
@@ -28,7 +28,11 @@ export function hadithBlocks(answer: string, openingWords: string | null): Hadit
     .split("\n")
     .map((k) => k.trim())
     .filter((k) => k !== "");
-  return splitHadiths(answer).map((text, i) => ({ index: i + 1, text, key: keys[i] ?? null }));
+  return splitHadiths(answer).map((text, i) => ({
+    index: i + 1,
+    text,
+    key: keys[i] ?? null,
+  }));
 }
 
 /** عدّ تكرار المعيار في قائمة المعلَّم: المكرّر يُعدّ مرات. */
@@ -45,7 +49,24 @@ export function bumpMark(marked: readonly string[], id: string, delta: 1 | -1): 
   return i === -1 ? [...marked] : [...marked.slice(0, i), ...marked.slice(i + 1)];
 }
 
-/** قلب فتح حديثٍ في القائمة المرتّبة. */
-export function toggleOpened(opened: readonly number[], index: number): number[] {
-  return opened.includes(index) ? opened.filter((x) => x !== index) : [...opened, index].sort((a, b) => a - b);
+/** نص الحديث مقسوماً حول رأسه: ما قبله (الإسناد)، والرأس، وما بعده. */
+export type HeadSplit = { before: string; head: string; after: string };
+
+/**
+ * رأس الحديث (`adr/0076`): كلمات المتن من «كلمات الفتح» — ما بعد آخر قوسٍ « فيها، أو آخر كلمتين منها
+ * إن لم يكن فيها قوس. ويُظلَّل في موضعه من نص الحديث. لا مفتاح، أو لم يوجد في النص = لا رأس.
+ */
+export function splitHead(text: string, key: string | null): HeadSplit | null {
+  const k = (key ?? "").trim();
+  if (k === "") return null;
+  const quote = k.lastIndexOf("«");
+  const head = (quote === -1 ? k.split(/\s+/).slice(-2).join(" ") : k.slice(quote + 1)).trim();
+  if (head === "") return null;
+  const from = quote === -1 ? 0 : Math.max(0, text.indexOf("«"));
+  const at = text.indexOf(head, from);
+  if (at === -1) return null;
+  // مفتاحٌ قُصّ في وسط كلمة («مِنَ الصُّ») يُكمَل إلى آخرها في النص.
+  let end = at + head.length;
+  while (end < text.length && !/[\s،,.:؛«»]/.test(text[end]!)) end++;
+  return { before: text.slice(0, at), head: text.slice(at, end), after: text.slice(end) };
 }

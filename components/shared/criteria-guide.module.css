@@ -1,0 +1,68 @@
+/* معايير التحكيم: قائمةٌ قبل الاختبار، وزرٌّ يُخفي تفاصيلها أثناءه (adr/0076، س-٢٤) */
+
+.guide {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.guide > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: 0 var(--space-3);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.guide[open] > summary {
+  border-block-end: 1px solid var(--color-border);
+}
+
+.guide[open] > .list,
+.guide[open] > .rule {
+  margin-inline: var(--space-3);
+}
+
+.guide[open] > .rule {
+  margin-block-end: var(--space-3);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+.item {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.item dt {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
+.item dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.value {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.rule {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

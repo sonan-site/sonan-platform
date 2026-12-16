@@ -84,6 +84,9 @@
   --color-success-surface: var(--_green-tint);
   --color-warning: var(--_amber);
   --color-warning-surface: var(--_amber-tint);
+  /* رأس الحديث في الجواب (adr/0076): أصفر في الفاتح، كرماني في الداكن. */
+  --color-highlight: #fde68a;
+  --color-highlight-text: #22302f;
   --color-danger: var(--_brick);
   --color-danger-surface: var(--_brick-tint);
   --color-info: var(--_teal);
@@ -197,6 +200,8 @@
     --color-success-surface: #17251d;
     --color-warning: #d2a05a;
     --color-warning-surface: #2a2118;
+    --color-highlight: #7a1f2e;
+    --color-highlight-text: #f6e7e9;
     --color-danger: #d98071;
     --color-danger-surface: #2b1c19;
     --color-info: #7fb2c0;
@@ -238,6 +243,8 @@
   --color-success-surface: #17251d;
   --color-warning: #d2a05a;
   --color-warning-surface: #2a2118;
+  --color-highlight: #7a1f2e;
+  --color-highlight-text: #f6e7e9;
   --color-danger: #d98071;
   --color-danger-surface: #2b1c19;
   --color-info: #7fb2c0;

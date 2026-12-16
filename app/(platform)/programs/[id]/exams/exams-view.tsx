@@ -772,12 +772,6 @@ function PatternsStep({
     { key: "name", header: "النمط", primary: true, render: (pt) => pt.name },
     { key: "questions", header: "الأسئلة", align: "end", render: (pt) => formatNumber(pt.questions) },
     {
-      key: "opening",
-      header: "خصم الفتح",
-      align: "end",
-      render: (pt) => (pt.openingDeduction === null ? "بلا خصم" : formatNumber(pt.openingDeduction)),
-    },
-    {
       key: "actions",
       header: "",
       align: "end",
@@ -920,7 +914,7 @@ function PatternForm({
   }, EMPTY_FORM_STATE);
   const [difficulty, setDifficulty] = useState<Difficulty>(pattern?.difficulty ?? "medium");
   const [pos, setPos] = useState(String(position || 1));
-  const [opening, setOpening] = useState(pattern?.openingDeduction === null || !pattern ? "" : String(pattern.openingDeduction));
+  const [opening] = useState(pattern?.openingDeduction === null || !pattern ? "" : String(pattern.openingDeduction));
   const f = state.fieldErrors;
   const p = pattern ? `pt-${pattern.id}-` : "pt-new-";
   const override = pattern !== null && locked;
@@ -961,28 +955,12 @@ function PatternForm({
           ))}
         </Select>
       </Field>
-      <Field
-        id={`${p}opening`}
-        label="خصم الفتح لكل حديث"
-        hint="إذا فتح المحكّم على المشارك حديثاً خُصم هذا من درجة السؤال. اتركه فارغاً إن كان الفتح في هذا النمط بلا خصم."
-        error={f?.openingDeduction}
-      >
-        <Input
-          id={`${p}opening`}
-          name="openingDeduction"
-          type="number"
-          min={0}
-          max={10}
-          step={0.25}
-          numeric
-          value={opening}
-          onChange={(e) => setOpening(e.target.value)}
-        />
-      </Field>
+      {/* adr/0076: الفتح يُرصد بمعايير الخصم، فلا يُعرض خصمه على النمط؛ ويُحفظ المخزَّن كما هو (د-١٩). */}
+      <input type="hidden" name="openingDeduction" value={opening} />
       {override ? (
         <div className={styles.lockNote}>
           <p>
-            <b>بدأ اختبارٌ موزَّع.</b> تغيير الصعوبة أو الترتيب أو خصم الفتح تعديلٌ رجعي يُسجَّل بسببه.
+            <b>بدأ اختبارٌ موزَّع.</b> تغيير الصعوبة أو الترتيب تعديلٌ رجعي يُسجَّل بسببه.
           </p>
           <Field
             id={`${p}position`}

@@ -32,7 +32,6 @@ export function TrialView({
     ["انتهت", stats.finished],
     ["أسئلة عُلّمت", stats.marked],
     ["منها سليمة", stats.clean],
-    ["مرات الفتح", stats.opened],
   ];
 
   return (

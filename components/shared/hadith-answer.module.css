@@ -1,4 +1,45 @@
-/* الجواب بأحاديثه ومفاتيحها — شاشتا المحكّم والمختبِر (adr/0073) */
+/* مربعا السؤال والجواب، والجواب بأحاديثه ورؤوسها — شاشتا المحكّم والمختبِر (adr/0073، adr/0076، س-٢٣) */
+
+.questionBox,
+.answerBox {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+/* السؤال يُقرأ على المشارك: إطارٌ صريح. والجواب لا يُقرأ عليه: سطحٌ أخفض بإطارٍ متقطّع. */
+.questionBox {
+  border: 2px solid var(--color-text);
+  background: var(--color-surface);
+}
+
+.answerBox {
+  border: 1px dashed var(--color-border-strong);
+  background: var(--color-surface-sunken);
+}
+
+.boxHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.pattern {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-normal);
+}
+
+.qText {
+  margin: 0;
+  font-family: var(--font-unit-text);
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
+}
 
 .list {
   display: grid;
@@ -9,47 +50,46 @@
 }
 
 .hadith {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.hadith + .hadith {
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.num {
   display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
+  flex: none;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  color: var(--color-bg);
   font-size: var(--text-sm);
-}
-
-.opened {
-  outline: 2px solid var(--color-warning);
-}
-
-/* المفتاح يقرؤه المحكّم إن عجز المشارك — بلون التنبيه لا الخطأ: الفتح ليس خطأً بذاته. */
-.key {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-surface);
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
 }
 
 .text {
   margin: 0;
+  font-family: var(--font-unit-text);
+  line-height: 2;
   white-space: pre-line;
 }
 
-.toggle {
-  justify-self: start;
-  min-block-size: 2.75rem;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-warning);
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
+/* رأس الحديث: أصفر في الفاتح، كرماني في الداكن (رمز --color-highlight). */
+.head {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight);
+  color: var(--color-highlight-text);
+  font-weight: var(--weight-bold);
 }
 
-.toggleOn {
-  background: var(--color-warning);
-  color: var(--color-text-on-accent);
-  font-weight: var(--weight-bold);
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
 }
