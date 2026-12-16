@@ -6,7 +6,7 @@ import { Button } from "@/components/shared/form";
 import { HadithAnswer, keyedCount } from "@/components/shared/hadith-answer";
 import { CountButton, CriteriaGuide } from "@/components/shared/marking";
 import { Modal } from "@/components/shared/modal";
-import { formatDateBoth, formatNumber } from "@/lib/format";
+import { formatDateBoth, formatNumber, formatPercent } from "@/lib/format";
 import { bumpMark, countMarks, openedFromCount } from "@/lib/exams/opening";
 import type { TrialQuestion, TrialResult, TrialState } from "@/lib/exams/trial";
 import { lastExamMoment } from "@/lib/participants/exam-card";
@@ -23,9 +23,12 @@ function attemptsText(n: number): string {
   return `${formatNumber(n)} محاولة`;
 }
 
+type Criterion = { id: string; label: string; description: string | null };
+
 /**
- * الاختبار التجريبي (`adr/0073`): البيان للمشارك، ثم يسلّم جواله للمختبِر، فيقرأ المختبِر كل سؤال وأمامه
- * نص الحديث ومفاتيحه، ويعلّم الأخطاء بأسمائها وما فتح فيه، ثم يُنهي ويعيد الجوال فيرى المشارك نتيجته بلا درجة.
+ * الاختبار التجريبي (`adr/0073` · `adr/0076`): صفحةٌ للمشارك (لماذا، واختر مختبِرك)، ثم يسلّم جواله فصفحةٌ
+ * للمختبِر (كيف يختبره، ومعايير التحكيم) وفيها «رجوع» و«ابدأ المحاولة» — والمحاولة لا تُحسب إلا منها. ثم يقرأ
+ * المختبِر كل سؤال ويعلّم، ويُنهي ويعيد الجوال فيرى المشارك درجته بحسب تقييم مختبِره.
  */
 export function TrialRunner({
   examId,
@@ -36,6 +39,7 @@ export function TrialRunner({
   closesAt,
   openAttemptId,
   blockers,
+  criteria,
 }: {
   examId: string;
   name: string;
@@ -46,11 +50,13 @@ export function TrialRunner({
   closesAt: string | null;
   openAttemptId: string | null;
   blockers: string[];
+  /** معايير التحكيم بأسمائها وأوصافها بلا قيمها، لصفحة المختبِر (adr/0076). */
+  criteria: Criterion[];
 }) {
   const router = useRouter();
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [state, setState] = useState<TrialState | null>(null);
-  const [handedOver, setHandedOver] = useState(false);
+  const [page, setPage] = useState<"participant" | "tester">("participant");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -72,7 +78,7 @@ export function TrialRunner({
         onBack={() => {
           setState(null);
           setAttemptId(null);
-          setHandedOver(false);
+          setPage("participant");
           router.refresh();
         }}
       />
@@ -80,51 +86,80 @@ export function TrialRunner({
   }
 
   if (state?.status === "open" && attemptId) {
-    if (!handedOver) {
-      return (
-        <section className={styles.intro}>
-          <h1>سلّم جوالك للمختبِر الآن</h1>
-          <p>
-            المحاولة {formatNumber(state.attemptNo)} من {formatNumber(state.maxAttempts)}، فيها {formatNumber(state.questions.length)}{" "}
-            سؤالاً. أجب من حفظك بصوتك، ولا تنظر إلى الشاشة.
-          </p>
-          <Button variant="primary" onClick={() => setHandedOver(true)}>
-            أنا المختبِر، ابدأ
-          </Button>
-        </section>
-      );
-    }
     return <TesterSheet key={attemptId} attemptId={attemptId} initial={state} onDone={setState} />;
   }
 
   const used = maxAttempts !== null && attempts >= maxAttempts;
   const last = lastExamMoment(closesAt);
+  const errorLine = error ? (
+    <p role="alert" className={styles.error}>
+      {error}
+    </p>
+  ) : null;
+
+  if (page === "tester") {
+    return (
+      <section className={styles.intro}>
+        <h1>أنت المختبِر: اقرأ قبل أن تبدأ</h1>
+        <p>تقوم في هذا الاختبار مقام المحكّم في الاختبار النهائي، فاحكم كما يحكم: بدقة، ولا تترك خطأً يمر.</p>
+        <h2 className={styles.sub}>كيف تختبره؟</h2>
+        <ol className={styles.rules}>
+          <li>اقرأ السؤال على المشارك كما هو، ولا تقرأ عليه الجواب.</li>
+          <li>قارن جوابه بالجواب الظاهر لك.</li>
+          <li>إن أخطأ: قل له «خطأ» ليصحّح بنفسه، فإن عجز فاقرأ له الصواب.</li>
+          <li>إن عجز عن بدء حديث: اقرأ عليه رأسه المظلَّل، واضغط «مفتاح البداية».</li>
+          <li>علّم ما وقع منه بعدد مراته، أو «بلا خطأ»، ثم انتقل للسؤال التالي.</li>
+          <li>بعد آخر سؤال اضغط «أنهِ الاختبار»، وأعد الجوال لصاحبه.</li>
+        </ol>
+        {criteria.length > 0 ? (
+          <>
+            <h2 className={styles.sub}>معايير التقييم</h2>
+            <p className={styles.muted}>وتفاصيلها في زر «معايير التحكيم» أثناء الاختبار.</p>
+            <dl className={styles.criteriaList}>
+              {criteria.map((c) => (
+                <div key={c.id}>
+                  <dt>{c.label}</dt>
+                  {c.description ? <dd>{c.description}</dd> : null}
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : null}
+        <p>{openAttemptId ? "المحاولة بدأت من قبل، فتكمل من حيث وقفت." : "المحاولة تُحسب من لحظة الضغط على «ابدأ المحاولة»."}</p>
+        <div className={styles.steps}>
+          <Button onClick={() => setPage("participant")}>رجوع</Button>
+          <Button variant="primary" pending={pending} onClick={begin} disabled={!openAttemptId && used}>
+            {openAttemptId ? "أكمل المحاولة" : "ابدأ المحاولة"}
+          </Button>
+        </div>
+        {errorLine}
+      </section>
+    );
+  }
+
   return (
     <section className={styles.intro}>
       <h1>{name}: جرّب الاختبار النهائي قبل موعده</h1>
       <h2 className={styles.sub}>لماذا؟</h2>
       <p>
-        الاختبار النهائي شفهيٌّ أمام لجنة: يقرأ عليك المحكّم السؤال، فتجيب من حفظك، ويرصد أخطاءك. والاختبار التجريبي يضعك في الموقف
-        نفسه قبل موعده، بالأسئلة نفسها وطريقتها، فتعرف:
+        الاختبار النهائي شفهي أمام محكّم: يقرأ عليك السؤال، فتجيب من حفظك، ويرصد أخطاءك. والتجريبي يضعك في الموقف نفسه
+        قبل موعده، فتعرف:
       </p>
       <ul className={styles.rules}>
         <li>شكل الأسئلة وأنماطها، فلا تفاجئك يوم الاختبار.</li>
         <li>مواضع ضعفك، فتراجعها قبل الموعد.</li>
       </ul>
-      <p>وهو لا يُحتسب في درجتك، ولا يؤثر في تأهلك، ولا يراه المحكّمون.</p>
-      <h2 className={styles.sub}>كيف تطبّقه؟</h2>
-      <ol className={styles.rules}>
-        <li>اختر مختبِراً: أحد أهلك أو زملائك ممن يحسن القراءة. لا يحتاج حساباً في المنصة.</li>
-        <li>اجلسا في مكانٍ هادئ، واضغط «ابدأ المحاولة»، ثم سلّمه جوالك.</li>
-        <li>يقرأ عليك المختبِر كل سؤال، وأمامه نص الحديث الصحيح.</li>
-        <li>أجب من حفظك بصوتك، ولا تنظر إلى الشاشة.</li>
-        <li>يعلّم المختبِر ما أخطأت فيه، أو «بلا خطأ»، ثم ينتقل للسؤال التالي.</li>
-        <li>
-          إن عجزت عن بدء حديث قرأ عليك المختبِر مفتاحه (أول إسناده وكلماتٍ من متنه)، وتكمل أنت. وفي أسئلة «ما بعده» (اقرأ الحديث
-          ثم أكمل التالي) لا يُحسب الفتح خطأ، <b>وفي أسئلة التسميع بمفتاح الراوي يُحسب خطأً</b>، كما في الاختبار النهائي.
-        </li>
-        <li>بعد آخر سؤال يضغط المختبِر «أنهِ الاختبار» ويعيد إليك جوالك، فترى نتيجتك: الأسئلة التي أخطأت فيها ونوع الخطأ.</li>
-      </ol>
+      <p>ولا يُحتسب في درجتك، ولا يؤثر في تأهلك، ولا يراه المحكّمون.</p>
+      <h2 className={styles.sub}>اختر مختبِرك</h2>
+      <p>
+        من أهلك أو زملائك، ممن يحسن قراءة الحديث ويدقق فيها، ولا يحتاج حساباً في المنصة. المحكّم في النهائي حافظ ودقيق
+        ولا يترك خطأً يمر، فإن تساهل معك مختبِرك فلا تظن أن المحكّم سيتساهل. وكلما كان مختبِرك أدق، صدقت نتيجتك.
+      </p>
+      <h2 className={styles.sub}>أثناء الاختبار</h2>
+      <p>
+        أجب من حفظك بصوتك، ولا تنظر إلى الشاشة. وبعد آخر سؤال يعيد إليك جوالك، فترى درجتك بحسب تقييمه، وأخطاءك
+        بأنواعها.
+      </p>
       <p>
         لك <b>{maxAttempts ? attemptsText(maxAttempts) : "محاولات"}</b>
         {last ? (
@@ -134,10 +169,10 @@ export function TrialRunner({
           </>
         ) : null}
         ، وتتغيّر الأسئلة في كل محاولة، وكلها مما حفظته. وعددها عدد أسئلة نهائي مسارك ({formatNumber(questionCount)})، فإن لم
-        تبلغ أحاديثُك ذلك فبقدر ما حفظته، وأقلّها ثلاثة. والمحاولة تُحسب من لحظة بدئها، فابدأها والمختبِر عندك.
+        تبلغ أحاديثك ذلك فبقدر ما حفظته، وأقلها ثلاثة.
       </p>
       <p>
-        <b>وصيةٌ أخيرة:</b> التجريبي لك وحدك، وصدقك فيه هو الذي يكشف لك ما تراجع.
+        <b>وصية أخيرة:</b> التجريبي لك وحدك، وصدقك فيه هو الذي يكشف لك ما تراجع.
       </p>
       {maxAttempts !== null && attempts > 0 ? (
         <p className={styles.muted}>
@@ -145,26 +180,18 @@ export function TrialRunner({
         </p>
       ) : null}
 
-      {openAttemptId ? (
-        <Button variant="primary" pending={pending} onClick={begin}>
-          أكمل محاولتك
-        </Button>
-      ) : blockers.length > 0 ? (
+      {!openAttemptId && blockers.length > 0 ? (
         <ul className={styles.blockers}>
           {blockers.map((b) => (
             <li key={b}>{b}</li>
           ))}
         </ul>
       ) : (
-        <Button variant="primary" pending={pending} onClick={begin} disabled={used}>
-          ابدأ المحاولة
+        <Button variant="primary" onClick={() => setPage("tester")} disabled={!openAttemptId && used}>
+          سلّم الجوال لمختبِرك
         </Button>
       )}
-      {error ? (
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      ) : null}
+      {errorLine}
     </section>
   );
 }
@@ -198,7 +225,7 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
     });
   }
 
-  /** السؤال الذي وصله المختبِر وتجاوزه بلا تعليم «بلا خطأ» (adr/0075)؛ وما لم يصله يبقى «لم يُعلَّم». */
+  /** السؤال الذي وصله المختبِر وتجاوزه بلا تعليم «بلا خطأ» (adr/0076)؛ وما لم يصله يبقى «لم يُعلَّم». */
   function go(to: number) {
     if (to > index && !q.marked) save({ ...q, marked: true, marks: [], opened: [] });
     setIndex(to);
@@ -327,13 +354,23 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
   return (
     <section className={styles.result}>
       <h1>{name}: نتيجتك</h1>
-      <p className={styles.big}>
-        {formatNumber(result.clean)} من {formatNumber(result.total)}
-      </p>
-      <p>سؤالاً بلا خطأ.{result.unmarked > 0 ? ` ولم يُعلَّم ${formatNumber(result.unmarked)}.` : ""}</p>
+      {result.percent !== null ? (
+        <>
+          <p className={styles.big}>نتيجتك بحسب تقييم مختبِرك: {formatPercent(result.percent / 100)}</p>
+          <p>
+            {formatNumber(result.score)} من {formatNumber(result.maxScore)} · {formatNumber(result.clean)} سؤالاً بلا خطأ
+          </p>
+          <p className={styles.muted}>
+            هذه الدرجة من تقييم من اختبرك، والمحكّم في الاختبار النهائي حافظ ودقيق، فخذها تقديراً لا حكماً.
+          </p>
+        </>
+      ) : (
+        <p>لم يُعلَّم سؤال، فلا درجة لهذه المحاولة.</p>
+      )}
+      {result.unmarked > 0 ? <p className={styles.muted}>لم يُعلَّم: {formatNumber(result.unmarked)}</p> : null}
       {result.errors.length > 0 ? (
         <>
-          <h2 className={styles.sub}>أخطاؤك بأنواعها</h2>
+          <h2 className={styles.sub}>أخطاؤك</h2>
           <ul className={styles.rules}>
             {result.errors.map((e) => (
               <li key={e.label}>
@@ -345,7 +382,7 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
       ) : null}
       {result.mistakes.length > 0 ? (
         <>
-          <h2 className={styles.sub}>راجع هذه الأحاديث</h2>
+          <h2 className={styles.sub}>الأسئلة التي أخطأت فيها</h2>
           <ol className={styles.mistakes}>
             {result.mistakes.map((m, i) => (
               <li key={i}>

@@ -1,11 +1,13 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- درجة التجريبي بحسب تقييم المختبِر (adr/0075، قرار الراعي ١٦ ديسمبر ٢٠٢٦، ينقض «بلا درجة» في adr/0073)
+-- درجة التجريبي بحسب تقييم المختبِر (adr/0076، قرار الراعي ١٦ ديسمبر ٢٠٢٦، ينقض «بلا درجة» في adr/0073)
 --
 -- واسم «فُتح عليك في التسميع» في الأخطاء صار «مفتاح البداية» (لا يلتبس بمعيار «الفتح»).
 -- النتيجة تزيد ثلاثة مفاتيح: score وmax_score وpercent، بحساب النهائي نفسه (fn_evaluation_total):
 -- كل سؤال أقصى(٠، درجته − Σ قيمة المعيار × مراته − خصم المفتاح × ما قُرئ)، على المعلَّم وحده.
 --
--- البنية: لا شيء · السياسات: لا شيء · المنح: لا تغيير (create or replace يُبقي منح الدالة).
+-- ومعها fn_exam_criteria: معايير التحكيم بلا قيمها لصفحة الشرح قبل البدء.
+--
+-- البنية: لا شيء · السياسات: لا شيء · المنح: fn_trial_result كما هي، وfn_exam_criteria لـauthenticated وحده.
 -- ════════════════════════════════════════════════════════════════════════════
 
 create or replace function public.fn_trial_result(p_attempt_id uuid)
@@ -47,7 +49,7 @@ as $$
     'clean', (select count(*) from ans where marks = '{}'::jsonb and opened_errors = 0),
     'unmarked', (select count(*) from paper) - (select count(*) from ans),
     'opened', (select coalesce(sum(cardinality(opened)), 0) from ans),
-    -- الدرجة بحساب النهائي (fn_evaluation_total) على المعلَّم وحده (adr/0075).
+    -- الدرجة بحساب النهائي (fn_evaluation_total) على المعلَّم وحده (adr/0076).
     'score', (select coalesce(sum(got), 0) from ans),
     'max_score', (select coalesce(sum(max_score), 0) from ans),
     'percent', (select case when coalesce(sum(max_score), 0) > 0
@@ -63,3 +65,24 @@ as $$
                  from ans r where r.marks <> '{}'::jsonb or r.opened_errors > 0)
   );
 $$;
+
+/**
+ * معايير التحكيم لصفحة الشرح قبل البدء (adr/0076): أسماؤها وأوصافها بترتيبها، بلا قيمها — كما في ورقة
+ * المختبِر. للمشارك في برنامج الاختبار وحده، والمعايير نفسها لا تُقرأ له من جدولها (سياستها للإدارة والمحكّم).
+ */
+create or replace function public.fn_exam_criteria(p_exam_id uuid)
+returns table (id uuid, label text, description text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id, c.label, c.description
+  from public.exams e
+  join public.deduction_criteria c on c.program_id = e.program_id and c.question_id is null and c.deleted_at is null
+  where e.id = p_exam_id and e.deleted_at is null
+    and public.fn_exam_participant(p_exam_id) is not null
+  order by c.sort_order, c.created_at;
+$$;
+revoke all on function public.fn_exam_criteria(uuid) from public, anon;
+grant execute on function public.fn_exam_criteria(uuid) to authenticated;

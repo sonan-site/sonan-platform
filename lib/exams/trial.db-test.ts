@@ -300,7 +300,7 @@ describe("المحاولة", () => {
     });
   });
 
-  it("**التعليم بالتكرار والفتح**، والدرجة بحساب النهائي على المعلَّم وحده (adr/0075)", async () => {
+  it("**التعليم بالتكرار والفتح**، والدرجة بحساب النهائي على المعلَّم وحده (adr/0076)", async () => {
     await scenario(async () => {
       const a = (await start()).rows[0]!.id;
       const [q1, q2, q3] = (await stateOf(a)).rows[0]!.s.questions!.map((q) => q.id);
@@ -348,6 +348,17 @@ describe("المحاولة", () => {
       expect(r).toMatchObject({ clean: 0, opened: 2, errors: [{ label: "مفتاح البداية", count: 2 }] });
       // مفتاحان في التسميع بخصم ١ لكلٍّ: ١٠ − ٢ = ٨ من ١٠.
       expect(r).toMatchObject({ score: 8, max_score: 10, percent: 80 });
+    });
+  });
+
+  it("**المعايير قبل البدء** لمن يحق له الاختبار وحده، بلا قيمها (adr/0076)", async () => {
+    await scenario(async () => {
+      const mine = await as<{ label: string }>(PLAYER, `select * from public.fn_exam_criteria($1)`, [examId]);
+      expect(mine.error).toBeNull();
+      expect(mine.rows.length).toBeGreaterThan(0);
+      expect(Object.keys(mine.rows[0]!).sort()).toEqual(["description", "id", "label"]);
+      const other = await as<{ label: string }>(OTHER, `select * from public.fn_exam_criteria($1)`, [examId]);
+      expect(other.rows).toHaveLength(0);
     });
   });
 

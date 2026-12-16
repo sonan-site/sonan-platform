@@ -4631,6 +4631,14 @@ export type Database = {
           passed: boolean
         }[]
       }
+      fn_exam_criteria: {
+        Args: { p_exam_id: string }
+        Returns: {
+          description: string
+          id: string
+          label: string
+        }[]
+      }
       fn_exam_gate: { Args: { p_exam_id: string }; Returns: string[] }
       fn_exam_judge_candidates: {
         Args: { p_program_id: string }

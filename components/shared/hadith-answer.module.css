@@ -1,4 +1,4 @@
-/* الجواب بأحاديثه — شاشتا المحكّم والمختبِر (adr/0073 · adr/0075) */
+/* الجواب بأحاديثه — شاشتا المحكّم والمختبِر (adr/0073 · adr/0076) */
 
 .box {
   display: grid;
@@ -52,7 +52,7 @@
 
 /* رأس الحديث: تظليلٌ كقلم التحديد بخط عريض — أصفر في الفاتح، كهرماني في الداكن. */
 .head {
-  padding-inline: 0.15em;
+  padding-inline: var(--space-1);
   border-radius: var(--radius-sm);
   background: var(--color-highlight);
   color: var(--color-highlight-text);

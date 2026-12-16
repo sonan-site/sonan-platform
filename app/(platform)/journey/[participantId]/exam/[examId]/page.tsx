@@ -24,6 +24,9 @@ export default async function ExamPage({ params }: { params: Promise<{ participa
   if (error) return <ErrorState body="تعذّر جلب الاختبار." />;
   const exam = (data ?? []).find((e) => e.exam_id === examId);
   if (!exam) notFound();
+  // معايير التحكيم بلا قيمها لصفحة المختبِر قبل البدء (adr/0076). وتعذّرها لا يمنع الاختبار: الورقة تحملها.
+  const criteria =
+    exam.exam_type === "trial" ? ((await db.rpc("fn_exam_criteria", { p_exam_id: examId })).data ?? []) : [];
 
   return (
     <div className={styles.shell}>
@@ -40,6 +43,7 @@ export default async function ExamPage({ params }: { params: Promise<{ participa
           closesAt={exam.closes_at}
           openAttemptId={exam.open_attempt_id}
           blockers={exam.blockers ?? []}
+          criteria={criteria.map((c) => ({ id: c.id, label: c.label, description: c.description }))}
         />
       ) : (
       <ExamRunner

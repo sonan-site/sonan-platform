@@ -29,7 +29,7 @@ export type TrialResult = {
   clean: number;
   unmarked: number;
   opened: number;
-  /** درجة المعلَّم بحساب النهائي (adr/0075)، وأقصاها، ونسبتها؛ والنسبة فارغة إن لم يُعلَّم شيء. */
+  /** درجة المعلَّم بحساب النهائي (adr/0076)، وأقصاها، ونسبتها؛ والنسبة فارغة إن لم يُعلَّم شيء. */
   score: number;
   maxScore: number;
   percent: number | null;

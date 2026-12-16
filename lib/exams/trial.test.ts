@@ -20,7 +20,7 @@ describe("التجريبي (adr/0073)", () => {
     expect(s.questions[0]).toMatchObject({ marks: ["c1", "c1"], opened: [2], openingWords: "م١\nم٢" });
   });
 
-  it("**المسلَّمة نتيجةٌ بدرجتها ونسبتها** (adr/0075)، وغير المعروف يُرفض", () => {
+  it("**المسلَّمة نتيجةٌ بدرجتها ونسبتها** (adr/0076)، وغير المعروف يُرفض", () => {
     const s = parseTrialState({
       status: "submitted",
       exam: "ت",
