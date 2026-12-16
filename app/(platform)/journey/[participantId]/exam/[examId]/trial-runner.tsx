@@ -227,7 +227,7 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
 
   /** السؤال الذي وصله المختبِر وتجاوزه بلا تعليم «بلا خطأ» (adr/0076)؛ وما لم يصله يبقى «لم يُعلَّم». */
   function go(to: number) {
-    if (to > index && !q.marked) save({ ...q, marked: true, marks: [], opened: [] });
+    if (to !== index && !q.marked) save({ ...q, marked: true, marks: [], opened: [] });
     setIndex(to);
     void visitTrialQuestion(attemptId, to + 1);
   }
@@ -349,7 +349,7 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
   );
 }
 
-/** النتيجة للمشارك: بلا درجة — السليم، وما لم يُعلَّم، والأخطاء بأنواعها، والأسئلة التي فيها خطأ بنص حديثها. */
+/** النتيجة للمشارك (adr/0076): الدرجة والنسبة بحسب تقييم مختبِره، والسليم، وما لم يُعلَّم، والأخطاء بأنواعها، والأسئلة التي فيها خطأ بنص حديثها. */
 function TrialResultView({ name, result, left, onBack }: { name: string; result: TrialResult; left: number; onBack: () => void }) {
   return (
     <section className={styles.result}>

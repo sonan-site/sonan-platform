@@ -510,6 +510,8 @@ describe("الدوال المكشوفة للزائر — قائمة مغلقة",
       "fn_deleted_accounts",
       "fn_distribute_participants",
       "fn_eligibility_status",
+      // معايير التحكيم بلا قيمها لمن يحق له الاختبار، قبل بدئه (adr/0076).
+      "fn_exam_criteria",
       "fn_exam_gate",
       "fn_exam_judge_candidates",
       "fn_exam_lock_state",

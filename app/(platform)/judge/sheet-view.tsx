@@ -162,7 +162,7 @@ export function SheetView({
                   disabled={pending || sheet.approved}
                   onClick={() => save(q.id, [])}
                 >
-                  بلا خصم
+                  بلا خطأ
                 </button>
               ) : null}
             </div>
