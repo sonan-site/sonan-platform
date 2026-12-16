@@ -12,7 +12,9 @@ export const QUESTIONS_BY_TRACK_ORDER = [10, 15, 20, 25, 30] as const;
  * أسطر بطاقة «عدد الأسئلة»: المسار بعدده. **لا تُعرض إلا والمسارات بعدد الأعداد المعلنة** — فالعدد يُربط
  * بالموضع لا بالمعرّف، وإعادة ترتيب المسارات أو أرشفة أحدها أو إضافة آخر تُنسب لمسارٍ عدد غيره (`د-١٤`).
  */
-export function questionCountRows(tracks: readonly { id: string; name: string }[]): { id: string; name: string; count: number }[] | null {
+export function questionCountRows(
+  tracks: readonly { id: string; name: string }[],
+): { id: string; name: string; count: number }[] | null {
   if (tracks.length !== QUESTIONS_BY_TRACK_ORDER.length) return null;
   return tracks.flatMap((t, i) => {
     const count = QUESTIONS_BY_TRACK_ORDER[i];
@@ -20,7 +22,11 @@ export function questionCountRows(tracks: readonly { id: string; name: string }[
   });
 }
 
-export type Deduction = { name: string; description: string; points: 1 | 0.5 | 0.25 };
+export type Deduction = {
+  name: string;
+  description: string;
+  points: 1 | 0.5 | 0.25;
+};
 
 export const DEDUCTIONS: readonly Deduction[] = [
   {
@@ -41,10 +47,15 @@ export const DEDUCTIONS: readonly Deduction[] = [
       "تكرار الكلمة أكثر من مرة، أو تردد واضح يقطع انسياب القراءة، أو توقف ثم مواصلة بنفسه قبل أن يُفتح عليه",
     points: 0.5,
   },
-  { name: "اللحن الجلي", description: "خطأ في حركات الإعراب بما يخل بالقواعد النحوية", points: 0.5 },
+  {
+    name: "اللحن الجلي",
+    description: "خطأ في حركات الإعراب بما يخل بالقواعد النحوية",
+    points: 0.5,
+  },
   {
     name: "اللحن الخفي",
-    description: "خطأ في مخارج الحروف أو نطق الكلمات بطريقة غير فصيحة، دون تغيير المعنى",
+    description:
+      "خطأ في مخارج الحروف أو نطق الكلمات بطريقة غير فصيحة، دون تغيير المعنى",
     points: 0.25,
   },
   {
@@ -61,15 +72,23 @@ export const DEDUCTIONS: readonly Deduction[] = [
   },
 ];
 
-const DEDUCTION_LABELS: Record<Deduction["points"], string> = { 1: "درجة", 0.5: "نصف درجة", 0.25: "ربع درجة" };
+const DEDUCTION_LABELS: Record<Deduction["points"], string> = {
+  1: "درجة",
+  0.5: "نصف درجة",
+  0.25: "ربع درجة",
+};
 
-export const deductionLabel = (points: Deduction["points"]): string => DEDUCTION_LABELS[points];
+export const deductionLabel = (points: Deduction["points"]): string =>
+  DEDUCTION_LABELS[points];
 
-export const CRITERIA_INTRO = "الاختبار النهائي شفهي حضوري أمام لجنة تحكيم، ويتدرّج عدد أسئلته بحسب المسار.";
+export const CRITERIA_INTRO =
+  "الاختبار النهائي شفهي حضوري أمام لجنة تحكيم، ويتدرّج عدد أسئلته بحسب المسار.";
 
-export const DEDUCTIONS_INTRO = "لكل سؤال عشر درجات، وتُخصم منها الأخطاء الآتية:";
+export const DEDUCTIONS_INTRO =
+  "لكل سؤال عشر درجات، وتُخصم منها الأخطاء الآتية:";
 
-export const DEDUCTIONS_NOTE = "يُحسب الخصم لكل سؤال على حدة، ولكل خطأ خصمٌ واحد بحسب ما انتهى إليه.";
+export const DEDUCTIONS_NOTE =
+  "يُحسب الخصم لكل سؤال على حدة، ولكل خطأ خصمٌ واحد بحسب ما انتهى إليه.";
 
 export const SCORING_STEPS: readonly string[] = [
   "درجة السؤال: عشر درجات ناقص الخصومات.",
@@ -84,10 +103,7 @@ export const AWARD_INTRO = "لا تُمنح الجائزة إلا لمن اجت�
 /** شروط الجائزة — النسبة من إعداد الاختبار النهائي الحيّ (`awardPercentage`)، فلا تختلف عن شرط الأهلية المعلن. */
 export function awardRules(awardPercentage: number): string[] {
   const pct = `${formatNumber(awardPercentage)}٪`;
-  return [
-    `أن يكون من العشرة الأوائل في مساره.`,
-    `أن تبلغ نسبته ${pct} فأكثر.`,
-  ];
+  return [`أن يكون من العشرة الأوائل في مساره.`, `أن تبلغ نسبته ${pct} فأكثر.`];
 }
 
 /** ما يترتب على فقدان أحد الشرطين، وما يُفعل عند التساوي. */
