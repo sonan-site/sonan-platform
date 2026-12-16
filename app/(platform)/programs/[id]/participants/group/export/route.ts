@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/db/server";
-import { formatDateBoth, now } from "@/lib/format";
+import { formatDateFull, now } from "@/lib/format";
 import { loadGroupRoster, parseGroupFilter } from "@/lib/group-link/load";
 import { filterRoster, rosterCsv } from "@/lib/group-link/roster";
 import { authorizeRequest } from "@/lib/permissions/server";
@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const clock = now().getTime();
   const filter = parseGroupFilter(Object.fromEntries(new URL(req.url).searchParams));
-  const csv = rosterCsv(filterRoster(all, filter, clock), clock, formatDateBoth);
+  const csv = rosterCsv(filterRoster(all, filter, clock), clock, formatDateFull);
   const name = `مجموعة-البرنامج-${filter.state}.csv`;
   return new Response(csv, {
     headers: {

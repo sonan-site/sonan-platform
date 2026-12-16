@@ -95,8 +95,21 @@ export function dateParts(value: string | Date, calendar: "hijri" | "gregory"): 
   return { day: pick("day"), month: pick("month"), year: pick("year") };
 }
 
-/** الاثنان معاً — الصيغة المعتمدة في الوثائق الرسمية للجمعية. */
+const weekday = new Intl.DateTimeFormat(LOCALE, { timeZone: TIMEZONE, weekday: "long" });
+
+/**
+ * **صيغة التاريخ في المنصة** (قرار الراعي ١٦ ديسمبر ٢٠٢٦، س-٢٦): اليوم والهجري، والميلادي بين قوسين
+ * بلا سنة — «الخميس 6 شعبان 1448هـ (14 يناير)». الأرقام لاتينية (`adr/0046`).
+ */
 export function formatDateBoth(value: string | Date): string {
+  const d = toDate(value);
+  const h = dateParts(d, "hijri");
+  const g = dateParts(d, "gregory");
+  return `${weekday.format(d)} ${h.day} ${h.month} ${h.year}هـ (${g.day} ${g.month})`;
+}
+
+/** التاريخ كاملاً بالسنتين — للملفات المصدَّرة التي تُقرأ خارج سياقها (CSV): «14 يناير 2027 · 6 شعبان 1448 هـ». */
+export function formatDateFull(value: string | Date): string {
   return `${formatDate(value)} · ${formatHijri(value)}`;
 }
 

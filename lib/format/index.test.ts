@@ -4,6 +4,7 @@ import {
   toTimeInput,
   formatDate,
   formatDateBoth,
+  formatDateFull,
   formatHijri,
   formatNumber,
   formatPercent,
@@ -47,8 +48,15 @@ describe("التاريخ", () => {
     expect(out).toMatch(/144[78]/);
   });
 
-  it("الصيغة المزدوجة تحمل التقويمين", () => {
-    const out = formatDateBoth(FIXED);
+  it("صيغة المنصة: اليوم والهجري، والميلادي بين قوسين بلا سنة (س-٢٦)", () => {
+    expect(formatDateBoth("2027-01-14T12:00:00Z")).toBe("الخميس 6 شعبان 1448هـ (14 يناير)");
+    // آخر الليل بالرياض يبقى في يومه، لا الذي بعده
+    expect(formatDateBoth("2027-01-14T20:30:00Z")).toBe("الخميس 6 شعبان 1448هـ (14 يناير)");
+    expect(formatDateBoth(FIXED)).not.toMatch(/2026/);
+  });
+
+  it("الصيغة الكاملة للملفات المصدَّرة بالسنتين", () => {
+    const out = formatDateFull(FIXED);
     expect(out).toContain("·");
     expect(out).toMatch(/2026/);
     expect(out).toMatch(/144[78]/);
