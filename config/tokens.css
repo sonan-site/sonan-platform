@@ -84,7 +84,7 @@
   --color-success-surface: var(--_green-tint);
   --color-warning: var(--_amber);
   --color-warning-surface: var(--_amber-tint);
-  /* رأس الحديث المظلَّل في شاشتي المختبِر والمحكّم (adr/0075) — تظليلٌ كقلم التحديد لا لون حرف. */
+  /* رأس الحديث المظلَّل في شاشتي المختبِر والمحكّم (adr/0076) — تظليلٌ كقلم التحديد لا لون حرف. */
   --color-highlight: #fde68a;
   --color-highlight-text: #1a1a1a;
   --color-danger: var(--_brick);
