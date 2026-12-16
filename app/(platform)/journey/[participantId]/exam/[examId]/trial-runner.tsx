@@ -85,19 +85,58 @@ export function TrialRunner({
     if (!handedOver) {
       return (
         <section className={styles.intro}>
-          <h1>قبل أن تبدأ: هذا ما يُحكم به</h1>
-          <p>
+          <h1>قبل أن تبدأ</h1>
+          <p className={styles.muted}>
             المحاولة {formatNumber(state.attemptNo)} من {formatNumber(state.maxAttempts)}، فيها {formatNumber(state.questions.length)}{" "}
-            سؤالاً. اقرأ معايير التحكيم أنت والمختبِر معاً، ثم سلّمه جوالك، وأجب من حفظك بصوتك ولا تنظر إلى الشاشة.
+            سؤالاً. اقرآها معاً، كلٌّ قسمه، ثم المعايير.
           </p>
+
+          <section className={`${styles.role} ${styles.roleParticipant}`} aria-labelledby="for-participant">
+            <h2 id="for-participant" className={styles.roleHead}>
+              <span className={styles.roleTag}>للمشارك</span> أنت صاحب الجوال
+            </h2>
+            <ul className={styles.rules}>
+              <li>سلّم جوالك للمختبِر، ولا تنظر إلى الشاشة حتى ينتهي.</li>
+              <li>أجب من حفظك بصوتك، سؤالاً بعد سؤال.</li>
+              <li>إن عجزت عن بدء حديث قرأ عليك رأسه، وتكمل أنت.</li>
+              <li>بعد آخر سؤال يعيد إليك جوالك، فترى نتيجتك: ما أخطأت فيه ونوعه.</li>
+            </ul>
+          </section>
+
+          <section className={`${styles.role} ${styles.roleTester}`} aria-labelledby="for-tester">
+            <h2 id="for-tester" className={styles.roleHead}>
+              <span className={styles.roleTag}>للمختبِر</span> أنت من يمسك الجوال
+            </h2>
+            <ul className={styles.rules}>
+              <li>اقرأ عليه السؤال من مربع «اقرأ هذا على المشارك» كما هو.</li>
+              <li>لا تقرأ عليه مربع «الجواب الصحيح»؛ قارن به جوابه.</li>
+              <li>علّم كل خطأ بعدد مراته من معايير التحكيم، أو «بلا خطأ».</li>
+              <li>إن عجز عن بدء حديث اقرأ عليه رأسه المظلَّل، ثم دعه يكمل.</li>
+              <li>بعد آخر سؤال اضغط «أنهِ الاختبار»، وأعد الجوال لصاحبه.</li>
+            </ul>
+          </section>
+
+          <h2 className={styles.sub}>معايير التحكيم — لكما معاً</h2>
           <CriteriaList criteria={state.criteria} />
           <label className={styles.ack}>
             <input type="checkbox" checked={readCriteria} onChange={(e) => setReadCriteria(e.target.checked)} />
             قرأناها أنا والمختبِر
           </label>
-          <Button variant="primary" disabled={!readCriteria} onClick={() => setHandedOver(true)}>
-            أنا المختبِر، ابدأ
-          </Button>
+          <div className={styles.steps}>
+            <Button
+              onClick={() => {
+                setState(null);
+                setAttemptId(null);
+                setReadCriteria(false);
+                router.refresh();
+              }}
+            >
+              رجوع
+            </Button>
+            <Button variant="primary" disabled={!readCriteria} onClick={() => setHandedOver(true)}>
+              أنا المختبِر، ابدأ
+            </Button>
+          </div>
         </section>
       );
     }
