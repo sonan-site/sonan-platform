@@ -1,0 +1,95 @@
+/* أدوات التقييم — شاشتا المختبِر والمحكّم (adr/0076): أزرارٌ بمقاسٍ واحد. */
+
+.cell {
+  display: grid;
+  grid-template-columns: 1fr 2.75rem;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-block-size: 3.5rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.on {
+  border-color: var(--color-danger);
+  background: var(--color-danger-surface);
+  color: var(--color-danger);
+  font-weight: var(--weight-bold);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.count {
+  font-weight: var(--weight-bold);
+}
+
+.less {
+  min-block-size: 3.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-danger);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.less:disabled,
+.add:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.guide {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.guide summary {
+  min-block-size: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.guide dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.guide dt {
+  font-weight: var(--weight-bold);
+}
+
+.guide dd {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.rule {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--weight-bold);
+}

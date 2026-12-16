@@ -9,6 +9,7 @@ import {
   DEDUCTIONS,
   DEDUCTIONS_INTRO,
   DEDUCTIONS_NOTE,
+  OPENING_KEY,
   SCORING_STEPS,
   awardNotes,
   awardRules,
@@ -299,6 +300,11 @@ export function CampaignGuide({
                         <p>{d.description}</p>
                       </li>
                     ))}
+                    <li>
+                      <b>{OPENING_KEY.name}</b>
+                      <span>بحسب النمط</span>
+                      <p>{OPENING_KEY.description}</p>
+                    </li>
                   </ul>
                   <p className={guide.note}>{DEDUCTIONS_NOTE}</p>
                 </article>

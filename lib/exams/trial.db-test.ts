@@ -78,7 +78,17 @@ type TrialState = {
   max_attempts?: number;
   criteria?: { id: string; label: string; value?: number }[];
   questions?: TrialQ[];
-  result?: { total: number; marked: number; clean: number; unmarked: number; opened: number; errors: { label: string; count: number }[] };
+  result?: {
+    total: number;
+    marked: number;
+    clean: number;
+    unmarked: number;
+    opened: number;
+    score: number;
+    max_score: number;
+    percent: number | null;
+    errors: { label: string; count: number }[];
+  };
 };
 
 const start = (uid = PLAYER) => as<{ id: string }>(uid, `select public.fn_start_attempt($1) id`, [examId]);
@@ -290,7 +300,7 @@ describe("المحاولة", () => {
     });
   });
 
-  it("**التعليم بالتكرار والفتح**، والنتيجة بلا درجة", async () => {
+  it("**التعليم بالتكرار والفتح**، والدرجة بحساب النهائي على المعلَّم وحده (adr/0076)", async () => {
     await scenario(async () => {
       const a = (await start()).rows[0]!.id;
       const [q1, q2, q3] = (await stateOf(a)).rows[0]!.s.questions!.map((q) => q.id);
@@ -318,7 +328,8 @@ describe("المحاولة", () => {
         ],
       });
       expect((done.result as unknown as { mistakes: { errors: unknown[] }[] }).mistakes).toHaveLength(1);
-      expect(JSON.stringify(done)).not.toMatch(/percent|score/);
+      // الأول ١٠ − ٢×½ − ¼ = ٨٫٧٥، والثاني فتحه في «ما بعده» بلا خصم = ١٠، والثالث لم يُعلَّم فخارج الحساب.
+      expect(done.result).toMatchObject({ score: 18.75, max_score: 20, percent: 93.8 });
       expect((await mark(a, q3!, [])).rows[0]!.s).toEqual({ ok: false, late: true });
     });
   });
@@ -334,7 +345,20 @@ describe("المحاولة", () => {
       expect(s.questions!.find((q) => q.id === q1)).toMatchObject({ opening_is_error: true });
       await mark(a, q1!, [], [1, 2]);
       const r = (await finish(a)).rows[0]!.s.result!;
-      expect(r).toMatchObject({ clean: 0, opened: 2, errors: [{ label: "فُتح عليك في التسميع", count: 2 }] });
+      expect(r).toMatchObject({ clean: 0, opened: 2, errors: [{ label: "مفتاح البداية", count: 2 }] });
+      // مفتاحان في التسميع بخصم ١ لكلٍّ: ١٠ − ٢ = ٨ من ١٠.
+      expect(r).toMatchObject({ score: 8, max_score: 10, percent: 80 });
+    });
+  });
+
+  it("**المعايير قبل البدء** لمن يحق له الاختبار وحده، بلا قيمها (adr/0076)", async () => {
+    await scenario(async () => {
+      const mine = await as<{ label: string }>(PLAYER, `select * from public.fn_exam_criteria($1)`, [examId]);
+      expect(mine.error).toBeNull();
+      expect(mine.rows.length).toBeGreaterThan(0);
+      expect(Object.keys(mine.rows[0]!).sort()).toEqual(["description", "id", "label"]);
+      const other = await as<{ label: string }>(OTHER, `select * from public.fn_exam_criteria($1)`, [examId]);
+      expect(other.rows).toHaveLength(0);
     });
   });
 

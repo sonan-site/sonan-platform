@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { Button, Field, Input } from "@/components/shared/form";
-import { HadithAnswer } from "@/components/shared/hadith-answer";
+import { HadithAnswer, keyedCount } from "@/components/shared/hadith-answer";
+import { CountButton, CriteriaGuide } from "@/components/shared/marking";
 import { Modal } from "@/components/shared/modal";
-import { bumpMark, countMarks, toggleOpened } from "@/lib/exams/opening";
+import { bumpMark, countMarks, openedFromCount } from "@/lib/exams/opening";
 import { questionScore, type JudgeSheet } from "@/lib/exams/sheet";
 import { formatNumber } from "@/lib/format";
 import { approveSheet, markQuestion } from "./actions";
@@ -94,67 +95,51 @@ export function SheetView({
         </Field>
       ) : null}
 
-      <CriteriaGuide sheet={sheet} />
+      <CriteriaGuide criteria={sheetCriteria(sheet)} />
 
       <ol className={styles.questions}>
         {sheet.questions.map((q, i) => (
           <li key={q.id} className={`${styles.question} ${q.evaluated ? styles.evaluated : ""}`}>
             <p className={styles.qHead}>
-              <span>
-                {formatNumber(i + 1)}. {q.text}
+              <span className={styles.pattern}>
+                {formatNumber(i + 1)}
+                {q.pattern ? ` · ${q.pattern}` : ""}
               </span>
               <span className={styles.qScore}>
                 {q.evaluated ? `${formatNumber(questionScore(q))} / ` : ""}
                 {formatNumber(q.score)}
               </span>
             </p>
-            {q.pattern ? <p className={styles.pattern}>{q.pattern}</p> : null}
-            <HadithAnswer
-              answer={q.answer}
-              openingWords={q.openingWords}
-              opened={q.opened}
-              disabled={pending || sheet.approved}
-              onToggle={sheet.approved ? undefined : (index) => save(q.id, q.marked, toggleOpened(q.opened, index))}
-            />
-            {q.openingWords && q.opened.length > 0 ? (
-              <p className={styles.muted}>
-                {q.openingDeduction
-                  ? `الفتح: −${formatNumber(q.openingDeduction)} لكل حديث`
-                  : "الفتح في هذا النمط بلا خصم"}
-              </p>
-            ) : null}
+            <section className={styles.askBox} aria-label="السؤال">
+              <p className={styles.boxTitle}>اقرأه على المشارك</p>
+              <p className={styles.qText}>{q.text}</p>
+            </section>
+            <HadithAnswer answer={q.answer} openingWords={q.openingWords} />
 
             <div className={styles.criteria} role="group" aria-label={`خصومات السؤال ${formatNumber(i + 1)}`}>
-              {q.criteria.map((c) => {
-                const times = countMarks(q.marked).get(c.id) ?? 0;
-                return (
-                  <span key={c.id} className={styles.counter}>
-                    <button
-                      type="button"
-                      aria-pressed={times > 0}
-                      className={`${styles.chip} ${times > 0 ? styles.chipOn : ""}`}
-                      disabled={pending || sheet.approved || times >= 20}
-                      onClick={() => save(q.id, bumpMark(q.marked, c.id, 1))}
-                      title={c.description ?? undefined}
-                    >
-                      {c.label} −{formatNumber(c.value)}
-                      {times > 1 ? ` ×${formatNumber(times)}` : ""}
-                      {c.archived ? " (مؤرشف)" : ""}
-                    </button>
-                    {times > 0 && !sheet.approved ? (
-                      <button
-                        type="button"
-                        className={styles.less}
-                        disabled={pending}
-                        aria-label={`أنقص «${c.label}» مرة`}
-                        onClick={() => save(q.id, bumpMark(q.marked, c.id, -1))}
-                      >
-                        −
-                      </button>
-                    ) : null}
-                  </span>
-                );
-              })}
+              {q.criteria.map((c) => (
+                <CountButton
+                  key={c.id}
+                  label={c.archived ? `${c.label} (مؤرشف)` : c.label}
+                  hint={`−${formatNumber(c.value)}`}
+                  count={countMarks(q.marked).get(c.id) ?? 0}
+                  max={20}
+                  disabled={pending || sheet.approved}
+                  onAdd={() => save(q.id, bumpMark(q.marked, c.id, 1))}
+                  onLess={() => save(q.id, bumpMark(q.marked, c.id, -1))}
+                />
+              ))}
+              {keyedCount(q.answer, q.openingWords) > 0 ? (
+                <CountButton
+                  label="مفتاح البداية"
+                  hint={q.openingDeduction ? `−${formatNumber(q.openingDeduction)}` : "بلا خصم"}
+                  count={q.opened.length}
+                  max={keyedCount(q.answer, q.openingWords)}
+                  disabled={pending || sheet.approved}
+                  onAdd={() => save(q.id, q.marked, openedFromCount(q.opened.length + 1, keyedCount(q.answer, q.openingWords)))}
+                  onLess={() => save(q.id, q.marked, openedFromCount(q.opened.length - 1, keyedCount(q.answer, q.openingWords)))}
+                />
+              ) : null}
               {onReplace && !q.evaluated && !sheet.approved ? (
                 <button
                   type="button"
@@ -177,7 +162,7 @@ export function SheetView({
                   disabled={pending || sheet.approved}
                   onClick={() => save(q.id, [])}
                 >
-                  بلا خصم
+                  بلا خطأ
                 </button>
               ) : null}
             </div>
@@ -214,25 +199,11 @@ export function SheetView({
 }
 
 /** ما يعنيه كل معيار (`adr/0069`) — مرّةً فوق الأسئلة، لا تحت كل سؤال. */
-function CriteriaGuide({ sheet }: { sheet: JudgeSheet }) {
-  const seen = new Map<string, { label: string; description: string }>();
+/** معايير الورقة بلا تكرارٍ ولا مؤرشف — لزرّ «معايير التحكيم». */
+function sheetCriteria(sheet: JudgeSheet): { id: string; label: string; description: string | null }[] {
+  const seen = new Map<string, { id: string; label: string; description: string | null }>();
   for (const q of sheet.questions) {
-    for (const c of q.criteria) {
-      if (c.description && !c.archived && !seen.has(c.id)) seen.set(c.id, { label: c.label, description: c.description });
-    }
+    for (const c of q.criteria) if (!c.archived && !seen.has(c.id)) seen.set(c.id, { id: c.id, label: c.label, description: c.description });
   }
-  if (seen.size === 0) return null;
-  return (
-    <details className={styles.guide}>
-      <summary>ما يعنيه كل معيار</summary>
-      <dl>
-        {[...seen.entries()].map(([id, c]) => (
-          <div key={id}>
-            <dt>{c.label}</dt>
-            <dd>{c.description}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
-  );
+  return [...seen.values()];
 }
