@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/shared/form";
-import { HadithAnswer } from "@/components/shared/hadith-answer";
+import { HadithAnswer, keyedCount } from "@/components/shared/hadith-answer";
+import { CountButton, CriteriaGuide } from "@/components/shared/marking";
 import { Modal } from "@/components/shared/modal";
 import { formatDateBoth, formatNumber } from "@/lib/format";
-import { bumpMark, countMarks, toggleOpened } from "@/lib/exams/opening";
+import { bumpMark, countMarks, openedFromCount } from "@/lib/exams/opening";
 import type { TrialQuestion, TrialResult, TrialState } from "@/lib/exams/trial";
 import { lastExamMoment } from "@/lib/participants/exam-card";
 import { finishTrial, markTrialQuestion, startTrial, visitTrialQuestion } from "./trial-actions";
@@ -182,6 +183,7 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
   const unreached = unmarked - (q.marked ? 0 : 1);
   const counts = countMarks(q.marks);
   const criteria = [...initial.criteria, ...q.criteria];
+  const keyed = keyedCount(q.answer, q.openingWords);
 
   function save(next: TrialQuestion) {
     const before = q;
@@ -223,76 +225,63 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
 
   return (
     <section className={styles.question}>
-      <details className={styles.testerGuide}>
-        <summary>أنت المختبِر، شكراً لك</summary>
-        <ul className={styles.rules}>
-          <li>اقرأ السؤال على المشارك كما هو، ولا تقرأ عليه نص الحديث.</li>
-          <li>قارن جوابه بالنص الظاهر لك، وعلّم كل خطأ وقع فيه بعدد مراته، أو «بلا خطأ».</li>
-          <li>
-            إن عجز عن بدء حديث: اقرأ عليه الجزء الملوّن من أوله (مفتاحه)، واضغط «فتحتُ عليه»، ثم دعه يكمل. والمنصة تعرف متى يُعدّ
-            الفتح خطأ، فلا تعلّمه أنت خطأً.
-          </li>
-          <li>بعد آخر سؤال اضغط «أنهِ الاختبار»، وأعد الجوال لصاحبه.</li>
-        </ul>
-      </details>
-
-      <p className={styles.where}>
-        السؤال {formatNumber(index + 1)} من {formatNumber(total)}
-        {unmarked > 0 ? ` · لم يُعلَّم ${formatNumber(unmarked)}` : " · عُلّمت كلها"}
-      </p>
-      {q.pattern ? <p className={styles.muted}>{q.pattern}</p> : null}
-      <h1 className={styles.qText}>{q.text}</h1>
-
-      <HadithAnswer
-        answer={q.answer}
-        openingWords={q.openingWords}
-        opened={q.opened}
-        disabled={pending}
-        onToggle={(i) => save({ ...q, marked: true, opened: toggleOpened(q.opened, i) })}
-      />
-      {q.openingWords ? (
-        <p className={styles.muted}>{q.openingIsError ? "الفتح في هذا السؤال يُعدّ خطأ." : "الفتح في هذا السؤال لا يُعدّ خطأ."}</p>
-      ) : null}
-
-      <div className={styles.marks} role="group" aria-label="أخطاء هذا السؤال">
-        {criteria.map((c) => {
-          const n = counts.get(c.id) ?? 0;
-          return (
-            <span key={c.id} className={styles.markPair}>
-              <button
-                type="button"
-                aria-pressed={n > 0}
-                className={`${styles.mark} ${n > 0 ? styles.markOn : ""}`}
-                disabled={n >= 20}
-                title={c.description ?? undefined}
-                onClick={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, 1) })}
-              >
-                {c.label}
-                {n > 0 ? ` ×${formatNumber(n)}` : ""}
-              </button>
-              {n > 0 ? (
-                <button
-                  type="button"
-                  className={styles.markLess}
-                  aria-label={`أنقص «${c.label}» مرة`}
-                  onClick={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, -1) })}
-                >
-                  −
-                </button>
-              ) : null}
-            </span>
-          );
-        })}
-        <button
-          type="button"
-          aria-pressed={q.marked && q.marks.length === 0}
-          className={`${styles.mark} ${styles.markClean}`}
-          onClick={() => save({ ...q, marked: true, marks: [] })}
-        >
-          بلا خطأ
-        </button>
+      <div className={styles.qBar}>
+        <p className={styles.where}>
+          السؤال {formatNumber(index + 1)} من {formatNumber(total)}
+          {q.pattern ? ` · ${q.pattern}` : ""}
+        </p>
+        <CriteriaGuide criteria={criteria} />
       </div>
-      {criteria.length === 0 ? <p className={styles.warn}>لم تُضف معايير الخطأ بعد — علّم «بلا خطأ» أو أنهِ الاختبار.</p> : null}
+
+      <section className={styles.askBox} aria-label="السؤال">
+        <p className={styles.boxTitle}>اقرأه على المشارك</p>
+        <h1 className={styles.qText}>{q.text}</h1>
+      </section>
+
+      <HadithAnswer answer={q.answer} openingWords={q.openingWords} />
+
+      <section className={styles.markBox} aria-label="تقييم هذا السؤال">
+        <p className={styles.boxTitle}>
+          التقييم
+          {unmarked > 0 ? ` · لم يُعلَّم ${formatNumber(unmarked)}` : " · عُلّمت كلها"}
+        </p>
+        <div className={styles.marks} role="group" aria-label="أخطاء هذا السؤال">
+          {criteria.map((c) => {
+            const n = counts.get(c.id) ?? 0;
+            return (
+              <CountButton
+                key={c.id}
+                label={c.label}
+                count={n}
+                max={20}
+                disabled={pending}
+                onAdd={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, 1) })}
+                onLess={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, -1) })}
+              />
+            );
+          })}
+          {keyed > 0 ? (
+            <CountButton
+              label="مفتاح البداية"
+              count={q.opened.length}
+              max={keyed}
+              disabled={pending}
+              onAdd={() => save({ ...q, marked: true, opened: openedFromCount(q.opened.length + 1, keyed) })}
+              onLess={() => save({ ...q, marked: true, opened: openedFromCount(q.opened.length - 1, keyed) })}
+            />
+          ) : null}
+          <button
+            type="button"
+            aria-pressed={q.marked && q.marks.length === 0 && q.opened.length === 0}
+            className={`${styles.mark} ${styles.markClean}`}
+            disabled={pending}
+            onClick={() => save({ ...q, marked: true, marks: [], opened: [] })}
+          >
+            بلا خطأ
+          </button>
+        </div>
+        {criteria.length === 0 ? <p className={styles.warn}>لم تُضف معايير الخطأ بعد — علّم «بلا خطأ» أو أنهِ الاختبار.</p> : null}
+      </section>
 
       <div className={styles.steps} role="group" aria-label="التنقّل بين الأسئلة">
         <Button disabled={index === 0} onClick={() => go(index - 1)}>
@@ -363,9 +352,9 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
                 <p className={styles.qText}>{m.text}</p>
                 <p className={styles.muted}>
                   {[...m.errors.map((e) => (e.count > 1 ? `${e.label} ×${formatNumber(e.count)}` : e.label)),
-                    ...(m.opened > 0 ? [m.opened > 1 ? `فُتح عليك ×${formatNumber(m.opened)}` : "فُتح عليك"] : [])].join(" · ")}
+                    ...(m.opened > 0 ? [m.opened > 1 ? `مفتاح البداية ×${formatNumber(m.opened)}` : "مفتاح البداية"] : [])].join(" · ")}
                 </p>
-                <HadithAnswer answer={m.answer} openingWords={null} opened={[]} />
+                <HadithAnswer answer={m.answer} openingWords={null} title="النص الصحيح" />
               </li>
             ))}
           </ol>

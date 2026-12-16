@@ -1,6 +1,7 @@
 -- ════════════════════════════════════════════════════════════════════════════
 -- درجة التجريبي بحسب تقييم المختبِر (adr/0075، قرار الراعي ١٦ ديسمبر ٢٠٢٦، ينقض «بلا درجة» في adr/0073)
 --
+-- واسم «فُتح عليك في التسميع» في الأخطاء صار «مفتاح البداية» (لا يلتبس بمعيار «الفتح»).
 -- النتيجة تزيد ثلاثة مفاتيح: score وmax_score وpercent، بحساب النهائي نفسه (fn_evaluation_total):
 -- كل سؤال أقصى(٠، درجته − Σ قيمة المعيار × مراته − خصم المفتاح × ما قُرئ)، على المعلَّم وحده.
 --
@@ -38,7 +39,7 @@ as $$
     join public.deduction_criteria c on c.id = (m.key)::uuid
     group by c.id, c.label, c.sort_order
     union all
-    select 'فُتح عليك في التسميع', 1000000, sum(opened_errors)::int from ans having sum(opened_errors) > 0
+    select 'مفتاح البداية', 1000000, sum(opened_errors)::int from ans having sum(opened_errors) > 0
   )
   select jsonb_build_object(
     'total', (select count(*) from paper),

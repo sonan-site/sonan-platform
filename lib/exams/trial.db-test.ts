@@ -345,7 +345,7 @@ describe("المحاولة", () => {
       expect(s.questions!.find((q) => q.id === q1)).toMatchObject({ opening_is_error: true });
       await mark(a, q1!, [], [1, 2]);
       const r = (await finish(a)).rows[0]!.s.result!;
-      expect(r).toMatchObject({ clean: 0, opened: 2, errors: [{ label: "فُتح عليك في التسميع", count: 2 }] });
+      expect(r).toMatchObject({ clean: 0, opened: 2, errors: [{ label: "مفتاح البداية", count: 2 }] });
       // مفتاحان في التسميع بخصم ١ لكلٍّ: ١٠ − ٢ = ٨ من ١٠.
       expect(r).toMatchObject({ score: 8, max_score: 10, percent: 80 });
     });

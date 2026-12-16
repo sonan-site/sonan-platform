@@ -1,8 +1,24 @@
-/* الجواب بأحاديثه ومفاتيحها — شاشتا المحكّم والمختبِر (adr/0073) */
+/* الجواب بأحاديثه — شاشتا المحكّم والمختبِر (adr/0073 · adr/0075) */
+
+.box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-text-muted);
+}
 
 .list {
   display: grid;
-  gap: var(--space-2);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -11,45 +27,34 @@
 .hadith {
   display: grid;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  font-size: var(--text-sm);
+  padding-block: var(--space-2);
 }
 
-.opened {
-  outline: 2px solid var(--color-warning);
+/* الفاصل بين حديثين. */
+.hadith + .hadith {
+  border-block-start: 2px dashed var(--color-border-strong);
 }
 
-/* المفتاح يقرؤه المحكّم إن عجز المشارك — بلون التنبيه لا الخطأ: الفتح ليس خطأً بذاته. */
-.key {
-  margin: 0;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-surface);
-  color: var(--color-text);
-  font-weight: var(--weight-bold);
+.no {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
 }
 
+/* نص الحديث بخط نص الوحدة (س-٢١): خط المنصة لا يرسم ﷺ ولا ﵁. */
 .text {
   margin: 0;
+  font-family: var(--font-unit-text);
+  font-size: var(--text-lg);
+  line-height: var(--leading-relaxed);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
-.toggle {
-  justify-self: start;
-  min-block-size: 2.75rem;
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-warning);
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.toggleOn {
-  background: var(--color-warning);
-  color: var(--color-text-on-accent);
+/* رأس الحديث: تظليلٌ كقلم التحديد بخط عريض — أصفر في الفاتح، كهرماني في الداكن. */
+.head {
+  padding-inline: 0.15em;
+  border-radius: var(--radius-sm);
+  background: var(--color-highlight);
+  color: var(--color-highlight-text);
   font-weight: var(--weight-bold);
 }

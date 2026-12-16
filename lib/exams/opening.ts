@@ -31,6 +31,23 @@ export function hadithBlocks(answer: string, openingWords: string | null): Hadit
   return splitHadiths(answer).map((text, i) => ({ index: i + 1, text, key: keys[i] ?? null }));
 }
 
+/**
+ * الحديث مقسوماً حول رأسه ليُظلَّل في موضعه (adr/0075): أول ظهورٍ لكلمات الرأس في نصه.
+ * والرأس الذي لا يوجد في النص لا يُظلَّل، فلا يُعرض للمختبِر ما ليس في الحديث.
+ */
+export function splitHead(text: string, key: string | null): { before: string; head: string; after: string } | null {
+  if (!key) return null;
+  const at = text.indexOf(key);
+  if (at === -1) return null;
+  return { before: text.slice(0, at), head: key, after: text.slice(at + key.length) };
+}
+
+/** عدد مرات «مفتاح البداية» ⟵ رتب الأحاديث كما تخزّنها القاعدة (الأول فالأول، حتى عدد ما له رأس). */
+export function openedFromCount(count: number, withKeys: number): number[] {
+  const n = Math.max(0, Math.min(count, withKeys));
+  return Array.from({ length: n }, (_, i) => i + 1);
+}
+
 /** عدّ تكرار المعيار في قائمة المعلَّم: المكرّر يُعدّ مرات. */
 export function countMarks(marked: readonly string[]): Map<string, number> {
   const m = new Map<string, number>();
