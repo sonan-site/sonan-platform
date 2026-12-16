@@ -32,12 +32,15 @@ export function hadithBlocks(answer: string, openingWords: string | null): Hadit
 }
 
 /**
- * الحديث مقسوماً حول رأسه ليُظلَّل في موضعه (adr/0076): أول ظهورٍ لكلمات الرأس في نصه.
+ * الحديث مقسوماً حول رأسه ليُظلَّل في موضعه (adr/0076): أول ظهورٍ لكلمات الرأس بعد ﷺ، وإلا أول ظهورٍ في نصه.
  * والرأس الذي لا يوجد في النص لا يُظلَّل، فلا يُعرض للمختبِر ما ليس في الحديث.
  */
 export function splitHead(text: string, key: string | null): { before: string; head: string; after: string } | null {
   if (!key) return null;
-  const at = text.indexOf(key);
+  // الرأس من المتن بعد ذكر النبي ﷺ، فيُطلب بعده أولاً: كلمتاه قد تقعان في الإسناد قبله.
+  const after = text.indexOf("ﷺ");
+  let at = after === -1 ? -1 : text.indexOf(key, after);
+  if (at === -1) at = text.indexOf(key);
   if (at === -1) return null;
   return { before: text.slice(0, at), head: key, after: text.slice(at + key.length) };
 }

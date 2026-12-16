@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bumpMark, countMarks, hadithBlocks, splitHadiths, toggleOpened } from "./opening";
+import { splitHead, bumpMark, countMarks, hadithBlocks, splitHadiths, toggleOpened } from "./opening";
 
 describe("الفتح بمفتاح الحديث (adr/0073)", () => {
   it("**الأحاديث كتلٌ بينها سطرٌ فارغ** ولو بمسافات أو CRLF", () => {
@@ -26,5 +26,19 @@ describe("الفتح بمفتاح الحديث (adr/0073)", () => {
   it("**الفتح يُقلب لكل حديثٍ وحده**", () => {
     expect(toggleOpened([1], 3)).toEqual([1, 3]);
     expect(toggleOpened([1, 3], 1)).toEqual([3]);
+  });
+});
+
+describe("splitHead — رأس الحديث مظلَّلاً في موضعه (adr/0076)", () => {
+  it("يُطلب بعد ﷺ ولو ظهرت كلماته في الإسناد قبله", () => {
+    const t = "عَنْ أَنَسٍ قَالَ: سَمِعْتُ رَسُولَ اللَّهِ ﷺ يَقُولُ: «سَمِعْتُ رَسُولَ…»";
+    const s = splitHead(t, "سَمِعْتُ رَسُولَ")!;
+    expect(s.before.endsWith("يَقُولُ: «")).toBe(true);
+    expect(s.before + s.head + s.after).toBe(t);
+  });
+  it("بلا ﷺ يُطلب في النص كله، والغائب لا يُظلَّل", () => {
+    expect(splitHead("قَالَ: «هَلْ تُضَارُّونَ»", "هَلْ تُضَارُّونَ")!.before).toBe("قَالَ: «");
+    expect(splitHead("نصٌّ ﷺ آخر", "ليس فيه")).toBeNull();
+    expect(splitHead("نص", null)).toBeNull();
   });
 });
