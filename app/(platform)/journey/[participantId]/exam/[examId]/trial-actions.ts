@@ -13,8 +13,16 @@ import { parseTrialState, type TrialState } from "@/lib/exams/trial";
 type Result = { state?: TrialState; attemptId?: string; error?: string; late?: boolean };
 
 const ARABIC = /[؀-ۿ]/;
-const message = (error: { message: string } | null, fallback: string) =>
-  error && ARABIC.test(error.message) ? error.message : fallback;
+/**
+ * رسالة القاعدة العربية تُعرض كما هي. وغيرها يُعرض بعد الرسالة العامة نصُّه التقني مختصراً ويُسجَّل،
+ * لأن إخفاءه منع تشخيص «تعذّر بدء المحاولة» على الحي (١٦ ديسمبر ٢٠٢٦).
+ */
+const message = (error: { message: string; code?: string } | null, fallback: string) => {
+  if (error && ARABIC.test(error.message)) return error.message;
+  const detail = error ? `${error.code ?? "—"}: ${error.message}`.slice(0, 200) : "لا ردّ من القاعدة";
+  console.error("[trial]", fallback, detail);
+  return `${fallback} (${detail})`;
+};
 
 async function signedIn(): Promise<boolean> {
   return (await getSession()).status === "active";
