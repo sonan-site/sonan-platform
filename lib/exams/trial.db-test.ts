@@ -362,6 +362,22 @@ describe("المحاولة", () => {
     });
   });
 
+  it("**رأس الحديث يُعدَّل في السؤال المستعمَل**، ولا شيء غيره (adr/0077)", async () => {
+    await scenario(async () => {
+      const a = (await start()).rows[0]!.id;
+      const [q1] = (await stateOf(a)).rows[0]!.s.questions!.map((q) => q.id);
+      await db.query(`update public.questions set opening_words = $2 where id = $1`, [q1, "رأسٌ جديد"]);
+      expect((await one(`select opening_words from public.questions where id = $1`, [q1])).opening_words).toBe("رأسٌ جديد");
+      const refused = async (sql: string) => {
+        await db.query(`savepoint heads`);
+        await expect(db.query(sql, [q1])).rejects.toThrow(/أرشفه وأضف بديله/);
+        await db.query(`rollback to savepoint heads`);
+      };
+      await refused(`update public.questions set text = text || '.' where id = $1`);
+      await refused(`update public.questions set opening_words = 'آخر', text = text || '.' where id = $1`);
+    });
+  });
+
   it("**ثلاث محاولات تُحسب عند البدء**، ولا «اجتزت»", async () => {
     await scenario(async () => {
       for (let i = 0; i < 3; i++) {
