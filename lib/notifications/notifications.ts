@@ -61,7 +61,7 @@ export function notificationMessage(n: MyNotification): { text: string; href: st
     // إعلان التجريبي (adr/0073): اسم الاختبار في `fields` (حقل `body`)، ووجهته رحلته حيث بطاقته.
     case "trial_opened": {
       const name = n.fields?.trim() || "الاختبار التجريبي";
-      return { text: `${name} متاحٌ لك — جرّب الاختبار النهائي قبل موعده`, href };
+      return { text: `${name} مفتوح — جرّب الاختبار النهائي قبل موعده`, href };
     }
   }
 }
