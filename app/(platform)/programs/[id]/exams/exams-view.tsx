@@ -61,6 +61,8 @@ export type ExamSettings = {
   easyPct: number | null;
   mediumPct: number | null;
   hardPct: number | null;
+  /** عدد أسئلة الشفهي لكل مسار (`adr/0078`): معرّف المسار ← عدده. الغائب يأخذ «عدد الأسئلة». */
+  trackCounts: Record<string, number>;
 };
 
 export type CriterionRow = { id: string; label: string; value: number; description: string | null };
@@ -211,6 +213,8 @@ function settingsSummary(e: ExamSettings, exams: ExamSettings[]): string {
     );
     parts.push(`الأسئلة من ${pct(e.scopeFromPct ?? 0)} إلى ${pct(e.scopeToPct ?? (e.entryPercentage || 100))} من المسار`);
   } else {
+    const byTrack = Object.values(e.trackCounts);
+    if (byTrack.length) parts.push(`بالمسار ${byTrack.map((n) => formatNumber(n)).join(" · ")} سؤالاً`);
     parts.push(`${formatNumber(e.judgeCount ?? 0)} محكّمين`, `الجائزة من ${pct(e.awardPercentage ?? 0)}`);
     parts.push(e.eligibilityOn ? `الإنجاز يُحتسب حتى ${e.eligibilityOn}` : "لحظة احتساب الإنجاز لم تُحدَّد");
   }
@@ -484,6 +488,25 @@ function ExamForm({
           >
             <Input id={`${p}elig`} name="eligibilityOn" type="date" defaultValue={exam?.eligibilityOn ?? ""} />
           </Field>
+          <fieldset className={styles.difficulty}>
+            <legend className={styles.difficultyLegend}>عدد الأسئلة بالمسار</legend>
+            <p className={styles.difficultyHint}>فارغ = «عدد الأسئلة» أعلاه. ويُقفل مع عدد الأسئلة عند أول إسناد.</p>
+            <div className={styles.pcts}>
+            {tracks.map((t) => (
+              <Field key={t.id} id={`${p}tc-${t.id}`} label={t.name} error={f?.trackCounts}>
+                <Input
+                  id={`${p}tc-${t.id}`}
+                  name={`trackCount:${t.id}`}
+                  type="number"
+                  min={1}
+                  max={100}
+                  numeric
+                  defaultValue={exam?.trackCounts[t.id] ?? ""}
+                />
+              </Field>
+            ))}
+            </div>
+          </fieldset>
           <Field id={`${p}judges`} label="عدد المحكّمين في اللجنة" required error={f?.judgeCount}>
             <Input id={`${p}judges`} name="judgeCount" type="number" min={1} numeric required defaultValue={exam?.judgeCount ?? EXAM_DEFAULTS.judgeCount} />
           </Field>

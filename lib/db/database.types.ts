@@ -1751,6 +1751,7 @@ export type Database = {
           sorted_at: string | null
           stage: Database["public"]["Enums"]["exam_stage"]
           track_id: string | null
+          track_question_counts: Json
           updated_at: string
         }
         ComputedFields: never
@@ -1781,6 +1782,7 @@ export type Database = {
           sorted_at?: string | null
           stage: Database["public"]["Enums"]["exam_stage"]
           track_id?: string | null
+          track_question_counts?: Json
           updated_at?: string
         }
         Update: {
@@ -1810,6 +1812,7 @@ export type Database = {
           sorted_at?: string | null
           stage?: Database["public"]["Enums"]["exam_stage"]
           track_id?: string | null
+          track_question_counts?: Json
           updated_at?: string
         }
         Relationships: [
@@ -5198,6 +5201,10 @@ export type Database = {
       fn_open_next_day_at: {
         Args: { p_at: string; p_participant_id: string }
         Returns: Json
+      }
+      fn_oral_question_count: {
+        Args: { p_exam_id: string; p_participant_id: string }
+        Returns: number
       }
       fn_override_exam_settings: {
         Args: { p_changes: Json; p_exam_id: string; p_reason: string }

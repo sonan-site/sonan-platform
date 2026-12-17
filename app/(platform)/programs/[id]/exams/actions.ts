@@ -73,6 +73,7 @@ const examSchema = z
     easyPct: optionalNumber(z.number().int("عدد صحيح").min(0, "بين 0 و100").max(100, "بين 0 و100")),
     mediumPct: optionalNumber(z.number().int("عدد صحيح").min(0, "بين 0 و100").max(100, "بين 0 و100")),
     hardPct: optionalNumber(z.number().int("عدد صحيح").min(0, "بين 0 و100").max(100, "بين 0 و100")),
+    trackCounts: z.record(z.uuid(), z.coerce.number().int("عدد صحيح").min(1, "من 1 إلى 100").max(100, "من 1 إلى 100")),
   })
   .refine((v) => v.examType !== "oral" || v.stage === "final", { path: ["stage"], message: "الشفهي نهائي دائماً" })
   .refine((v) => v.examType !== "remote" || v.secondsPerQuestion !== undefined, {
@@ -145,6 +146,12 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
     easyPct: text("easyPct"),
     mediumPct: text("mediumPct"),
     hardPct: text("hardPct"),
+    // عدد الأسئلة بالمسار (adr/0078): خانةٌ لكل مسار، والفارغة لا تُحفظ.
+    trackCounts: Object.fromEntries(
+      [...form.entries()].flatMap(([k, val]) =>
+        k.startsWith("trackCount:") && typeof val === "string" && val.trim() !== "" ? [[k.slice(11), val.trim()]] : [],
+      ),
+    ),
   });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
 
@@ -178,6 +185,7 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
     difficulty_easy_pct: v.easyPct ?? null,
     difficulty_medium_pct: v.mediumPct ?? null,
     difficulty_hard_pct: v.hardPct ?? null,
+    track_question_counts: v.examType === "oral" ? v.trackCounts : {},
   };
 
   const db = await createClient();
@@ -196,7 +204,8 @@ export async function saveExam(_prev: FormState, form: FormData): Promise<FormSt
         ? { ...difficulty, pass_percentage: row.pass_percentage, question_count: row.question_count,
             seconds_per_question: row.seconds_per_question, max_skips: row.max_skips, track_id: row.track_id,
             scope_from_pct: row.scope_from_pct, scope_to_pct: row.scope_to_pct, entry_percentage: row.entry_percentage }
-        : { ...difficulty, pass_percentage: row.pass_percentage, question_count: row.question_count, judge_count: row.judge_count,
+        : { ...difficulty, pass_percentage: row.pass_percentage, question_count: row.question_count,
+            track_question_counts: row.track_question_counts, judge_count: row.judge_count,
             award_percentage: row.award_percentage, entry_percentage: row.entry_percentage,
             prerequisite_exam_id: row.prerequisite_exam_id, eligibility_at: row.eligibility_at, track_id: row.track_id };
       const { error } = await db.rpc("fn_override_exam_settings", {
