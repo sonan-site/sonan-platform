@@ -16,10 +16,10 @@ export default async function BookingsTab({ params }: { params: Promise<{ id: st
   ).ok;
 
   const db = await createClient();
-  const [typesResult, slotsResult, countsResult, tracksResult] = await Promise.all([
+  const [typesResult, slotsResult, countsResult, tracksResult, examsResult] = await Promise.all([
     db
       .from("booking_types")
-      .select("id, name, description, visible, mode, quota, cutoff_hours, track_ids, range_enabled, range_max_units, executors, reception, recital_enabled, recital_edit_hours")
+      .select("id, name, description, visible, mode, quota, cutoff_hours, track_ids, range_enabled, range_max_units, executors, reception, recital_enabled, recital_edit_hours, exam_id")
       .eq("program_id", id)
       .is("deleted_at", null)
       .order("sort_order")
@@ -32,8 +32,9 @@ export default async function BookingsTab({ params }: { params: Promise<{ id: st
       .order("starts_at"),
     db.rpc("fn_booking_slot_counts", { p_program_id: id }),
     db.from("tracks").select("id, name").eq("program_id", id).is("deleted_at", null).order("sort_order"),
+    db.from("exams").select("id, name").eq("program_id", id).eq("exam_type", "oral").is("deleted_at", null).order("created_at"),
   ]);
-  if (typesResult.error || slotsResult.error || countsResult.error || tracksResult.error) {
+  if (typesResult.error || slotsResult.error || countsResult.error || tracksResult.error || examsResult.error) {
     return <ErrorState body="تعذّر جلب المواعيد." />;
   }
 
@@ -53,6 +54,7 @@ export default async function BookingsTab({ params }: { params: Promise<{ id: st
     reception: t.reception,
     recitalEnabled: t.recital_enabled,
     recitalEditHours: t.recital_edit_hours,
+    examId: t.exam_id,
   }));
   const slots: SlotRow[] = (slotsResult.data ?? []).map((s) => ({
     id: s.id,
@@ -66,6 +68,6 @@ export default async function BookingsTab({ params }: { params: Promise<{ id: st
   }));
 
   return (
-    <BookingsView programId={id} types={types} slots={slots} tracks={tracksResult.data ?? []} canRoster={canRoster} />
+    <BookingsView programId={id} types={types} slots={slots} tracks={tracksResult.data ?? []} exams={examsResult.data ?? []} canRoster={canRoster} />
   );
 }

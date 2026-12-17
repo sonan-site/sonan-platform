@@ -31,6 +31,8 @@ export type TypeRow = {
   reception: "queued" | "first_come";
   recitalEnabled: boolean;
   recitalEditHours: number;
+  /** adr/0079: اختبارٌ شفهي يُشترط التأهل له — فارغ = بلا شرط. */
+  examId: string | null;
 };
 
 export type SlotRow = {
@@ -85,10 +87,12 @@ function TypeFields({
   type,
   state,
   tracks,
+  exams,
 }: {
   type: TypeRow | null;
   state: FormState;
   tracks: { id: string; name: string }[];
+  exams: { id: string; name: string }[];
 }) {
   const id = (n: string) => `type-${type?.id ?? "new"}-${n}`;
   const err = state.fieldErrors ?? {};
@@ -146,6 +150,22 @@ function TypeFields({
       <Field id={id("max")} label="الحد الأقصى للوحدات" hint="فارغ بلا حد" error={err["rangeMax"]}>
         <Input id={id("max")} name="rangeMax" numeric latin defaultValue={type?.rangeMax ?? ""} />
       </Field>
+      {exams.length || type?.examId ? (
+        <Field id={id("exam")} label="لمن تأهّل لاختبار" hint="لا يرى المواعيد ولا يحجزها ولا يُشعَر بفتحها إلا المتأهل الآن" error={err["examId"]}>
+          <Select id={id("exam")} name="examId" defaultValue={type?.examId ?? ""}>
+            <option value="">بلا شرط</option>
+            {/* الربط القائم يبقى خياراً ولو خرج اختباره من القائمة — فلا يُفكّ بحفظٍ لم يقصده. */}
+            {type?.examId && !exams.some((e) => e.id === type.examId) ? (
+              <option value={type.examId}>الاختبار المربوط حالياً</option>
+            ) : null}
+            {exams.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
     </>
   );
 }
@@ -191,12 +211,15 @@ export function BookingsView({
   types,
   slots,
   tracks,
+  exams,
   canRoster,
 }: {
   programId: string;
   types: TypeRow[];
   slots: SlotRow[];
   tracks: { id: string; name: string }[];
+  /** الاختبارات الشفهية — لشرط التأهل (adr/0079). */
+  exams: { id: string; name: string }[];
   canRoster: boolean;
 }) {
   const typeModal = useSaveModal<TypeRow | "new">(saveBookingType);
@@ -325,7 +348,7 @@ export function BookingsView({
           <ActionForm key={editingType?.id ?? "new"} action={typeModal.formAction} state={typeModal.state}>
             <input type="hidden" name="programId" value={programId} />
             {editingType ? <input type="hidden" name="typeId" value={editingType.id} /> : null}
-            <TypeFields type={editingType} state={typeModal.state} tracks={tracks} />
+            <TypeFields type={editingType} state={typeModal.state} tracks={tracks} exams={exams} />
             {typeModal.state.error ? <Messages state={{ error: typeModal.state.error }} /> : null}
             <FormActions>
               <Button type="submit" variant="primary" pending={typeModal.pending} onClick={typeModal.mark}>

@@ -714,3 +714,88 @@ describe("عدم التكرار داخل الحصة، والقفل", () => {
     expect((await one(`select opening_deduction from public.question_patterns where id = $1`, [pattern.get("H2")])).opening_deduction).toBeNull();
   });
 });
+
+describe("عدد أسئلة الشفهي بمسار المشارك (adr/0078)", () => {
+  const counts = (o: Record<string, unknown>) => JSON.stringify(o);
+
+  it("**عدد مساره** يغلب عدد الاختبار، بتوزيع الصعوبة نفسه: ٢٠ ⟵ ٤ · ١٠ · ٦", async () => {
+    await scenario(async () => {
+      await db.query(`update public.exams set track_question_counts = $2::jsonb where id = $1`, [oralId, counts({ [trackId]: 20 })]);
+      const ids: string[] = (await one(`select public.fn_draw_oral($1, $2) ids`, [oralId, participantId])).ids;
+      expect(ids).toHaveLength(20);
+      expect(byLevel(ids)).toEqual([4, 10, 6]);
+      // تغطية البنك تحسب حاجة المسار بعدده.
+      const cov = await as<{ needed: number }>(ADMIN, `select needed from public.fn_bank_coverage($1) where exam_id = $2 and track_id = $3`, [
+        programId,
+        oralId,
+        trackId,
+      ]);
+      expect(cov.rows[0]!.needed).toBe(20);
+    });
+  });
+
+  it("**لقطة الفرز** تغلب مساره الآن: نُقل بعد الفرز فيُسحب له عدد مسار لقطته", async () => {
+    await scenario(async () => {
+      const other = (await one(`insert into public.tracks (program_id, name) values ($1, 'الثاني') returning id`, [programId])).id;
+      await db.query(`update public.exams set track_question_counts = $2::jsonb where id = $1`, [
+        oralId,
+        counts({ [trackId]: 10, [other]: 25 }),
+      ]);
+      await db.query(`update public.exam_eligibility set track_id = $3 where exam_id = $1 and participant_id = $2`, [
+        oralId,
+        participantId,
+        trackId,
+      ]);
+      await db.query(`update public.participants set track_id = $2 where id = $1`, [participantId, other]);
+      expect((await one(`select public.fn_oral_question_count($1, $2) n`, [oralId, participantId])).n).toBe(10);
+    });
+  });
+
+  it("**مسارٌ بلا عدد** يأخذ عدد الاختبار (١٥)، والفارغ كما كان", async () => {
+    await scenario(async () => {
+      const other = (await one(`insert into public.tracks (program_id, name) values ($1, 'الثالث') returning id`, [programId])).id;
+      await db.query(`update public.exams set track_question_counts = $2::jsonb where id = $1`, [oralId, counts({ [other]: 30 })]);
+      expect((await one(`select public.fn_draw_oral($1, $2) ids`, [oralId, participantId])).ids).toHaveLength(15);
+    });
+    expect((await one(`select public.fn_oral_question_count($1, $2) n`, [oralId, participantId])).n).toBe(15);
+  });
+
+  it("**يُرفض**: لغير الشفهي، ولمسارٍ من برنامجٍ آخر، وبعددٍ خارج ١–١٠٠ أو غير صحيح", async () => {
+    const bad = async (exam: string, value: string) =>
+      (await as(ADMIN, `update public.exams set track_question_counts = $2::jsonb where id = $1`, [exam, value])).error;
+    expect(await bad(examId, counts({ [trackId]: 10 }))).toContain("للاختبار الشفهي وحده");
+    expect(await bad(oralId, counts({ "00000000-0000-4000-8000-0000000000ff": 10 }))).toContain("ليس في برنامج الاختبار");
+    expect(await bad(oralId, counts({ x: 10 }))).toContain("ليس في برنامج الاختبار");
+    expect(await bad(oralId, counts({ [trackId]: 0 }))).toContain("من ١ إلى ١٠٠");
+    expect(await bad(oralId, counts({ [trackId]: 101 }))).toContain("من ١ إلى ١٠٠");
+    expect(await bad(oralId, counts({ [trackId]: 1.5 }))).toContain("من ١ إلى ١٠٠");
+    expect(await bad(oralId, counts({ [trackId]: "10" }))).toContain("من ١ إلى ١٠٠");
+    expect(await bad(oralId, "[]")).toContain("معرّف المسار: العدد");
+  });
+
+  it("**يُقفل بأول إسناد** كعدد الأسئلة، والتعديل الرجعي بسببٍ يضبطه ويُدقَّق", async () => {
+    await scenario(async () => {
+      expect((await as(ADMIN, `update public.exams set track_question_counts = $2::jsonb where id = $1`, [oralId, counts({ [trackId]: 20 })])).error).toBeNull();
+      const session = (
+        await one(`insert into public.exam_sessions (exam_id, name, scheduled_at) values ($1, 'اللجنة ١', now()) returning id`, [oralId])
+      ).id;
+      await db.query(`insert into public.session_participants (session_id, participant_id, question_ids) values ($1, $2, '{}')`, [
+        session,
+        participantId,
+      ]);
+      const locked = await as(ADMIN, `update public.exams set track_question_counts = $2::jsonb where id = $1`, [oralId, counts({ [trackId]: 25 })]);
+      expect(locked.error).toContain("عدد الأسئلة بالمسار");
+      const override = await as(ADMIN, `select public.fn_override_exam_settings($1, $2::jsonb, 'تصحيح العدد')`, [
+        oralId,
+        JSON.stringify({ track_question_counts: { [trackId]: 25 } }),
+      ]);
+      expect(override.error).toBeNull();
+      expect((await one(`select track_question_counts c from public.exams where id = $1`, [oralId])).c).toEqual({ [trackId]: 25 });
+      const audit = await one(
+        `select before, after from public.audit_log where action = 'exam_settings_changed' and entity_id = $1 and after ? 'reason'`,
+        [oralId],
+      );
+      expect([audit.before.track_question_counts, audit.after.track_question_counts]).toEqual([{ [trackId]: 20 }, { [trackId]: 25 }]);
+    });
+  });
+});
