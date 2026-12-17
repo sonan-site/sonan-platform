@@ -30,7 +30,7 @@ export default async function OralExamPage({ params }: { params: Promise<{ id: s
     .maybeSingle();
   if (!exam || exam.exam_type !== "oral") notFound();
 
-  const [eligibility, sessionsResult, tracksResult, candidates, scores, statusResult, decisionsResult] = await Promise.all([
+  const [eligibility, sessionsResult, tracksResult, candidates, scores, statusResult, decisionsResult, linkedResult] = await Promise.all([
     db.rpc("fn_final_eligibility", { p_exam_id: examId }),
     db
       .from("exam_sessions")
@@ -48,6 +48,7 @@ export default async function OralExamPage({ params }: { params: Promise<{ id: s
       .select("participant_id, decision, decision_source, decision_reason")
       .eq("exam_id", examId)
       .is("deleted_at", null),
+    db.from("booking_types").select("id").eq("exam_id", examId).is("deleted_at", null),
   ]);
   if (
     eligibility.error ||
@@ -56,7 +57,8 @@ export default async function OralExamPage({ params }: { params: Promise<{ id: s
     candidates.error ||
     scores.error ||
     statusResult.error ||
-    decisionsResult.error
+    decisionsResult.error ||
+    linkedResult.error
   ) {
     return <ErrorState body="تعذّر جلب الاختبار النهائي." />;
   }
@@ -129,6 +131,8 @@ export default async function OralExamPage({ params }: { params: Promise<{ id: s
     <>
       <p>
         <Link href={`/programs/${id}/exams`}>الاختبارات</Link>
+        {" · "}
+        <Link href={`/programs/${id}/exams/${examId}/reception`}>الاستقبال يوم الاختبار</Link>
       </p>
       <OralView
         programId={id}
@@ -138,6 +142,7 @@ export default async function OralExamPage({ params }: { params: Promise<{ id: s
         judgeCount={exam.judge_count ?? 0}
         eligibilityAt={exam.eligibility_at}
         sorted={exam.sorted_at !== null}
+        bookingLinked={(linkedResult.data ?? []).length > 0}
         snapshot={{
           total: status?.total ?? 0,
           computed: status?.computed ?? 0,
