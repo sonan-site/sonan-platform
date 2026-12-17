@@ -631,6 +631,7 @@ export type Database = {
           cutoff_hours: number
           deleted_at: string | null
           description: string
+          exam_id: string | null
           executors: number
           id: string
           mode: Database["public"]["Enums"]["booking_mode"]
@@ -653,6 +654,7 @@ export type Database = {
           cutoff_hours?: number
           deleted_at?: string | null
           description?: string
+          exam_id?: string | null
           executors?: number
           id?: string
           mode?: Database["public"]["Enums"]["booking_mode"]
@@ -674,6 +676,7 @@ export type Database = {
           cutoff_hours?: number
           deleted_at?: string | null
           description?: string
+          exam_id?: string | null
           executors?: number
           id?: string
           mode?: Database["public"]["Enums"]["booking_mode"]
@@ -691,6 +694,13 @@ export type Database = {
           visible?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "booking_types_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "exams"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "booking_types_program_id_fkey"
             columns: ["program_id"]
@@ -4332,6 +4342,10 @@ export type Database = {
           units: number
         }[]
       }
+      fn_booking_eligible: {
+        Args: { p_exam_id: string; p_participant_id: string }
+        Returns: boolean
+      }
       fn_booking_lock: {
         Args: { p_participant_id: string; p_slot_id: string; p_type_id: string }
         Returns: undefined
@@ -5681,6 +5695,10 @@ export type Database = {
         Returns: number
       }
       fn_session_program: { Args: { p_session_id: string }; Returns: string }
+      fn_set_booking_type_exam: {
+        Args: { p_exam_id: string; p_type_id: string }
+        Returns: undefined
+      }
       fn_set_engine_setting: {
         Args: {
           p_key: string

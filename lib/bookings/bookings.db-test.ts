@@ -164,6 +164,7 @@ afterAll(async () => {
     await db.query(`delete from public.bookings where program_id = $1`, [programId]);
     await db.query(`delete from public.booking_slots where program_id = $1`, [programId]);
     await db.query(`delete from public.booking_types where program_id = $1`, [programId]);
+    await db.query(`delete from public.exams where program_id = $1`, [programId]);
     await db.query(`delete from public.participants where program_id = $1`, [programId]);
     await db.query(`delete from public.track_content_ranges where track_id in ($1, $2)`, [trackA, trackB]);
     await db.query(`delete from public.content_units where program_id = $1`, [programId]);
@@ -374,5 +375,58 @@ describe("حجز المواعيد · التزامن", () => {
     await other.query("commit");
     expect(await second).toMatch(/اكتمل/);
     expect((await roster(race)).map((r) => r.full_name)).toEqual(["مشارك 6"]);
+  });
+});
+
+describe("حجز المواعيد · شرط التأهل للاختبار (adr/0079)", () => {
+  let examId: string;
+  let gated: string;
+  let slot: string;
+  const bookableTypes = async (uid: string) =>
+    asUser(uid, async () =>
+      (await db.query<{ type_id: string }>(`select type_id from public.fn_my_bookable($1)`, [pid[uid]])).rows.map((r) => r.type_id),
+    );
+
+  it("يُربط النوع باختبارٍ شفهي من البرنامج بإذن الإدارة وحدها، ويُدقَّق", async () => {
+    examId = await id(
+      `insert into public.exams (program_id, name, exam_type, stage, pass_percentage, question_count, judge_count,
+                                 award_percentage, entry_percentage)
+       values ($1, 'النهائي', 'oral', 'final', 80, 15, 3, 90, 100) returning id`,
+      [programId],
+    );
+    gated = await saveType(ADMIN, { name: "الاختبار النهائي", visible: false, quota: 1, tracks: [], range: false, max: null, executors: 6 });
+    slot = await saveSlot(gated, "3 days", 6);
+    await expect(asUser(P1, () => db.query(`select public.fn_set_booking_type_exam($1, $2)`, [gated, examId]))).rejects.toThrow(/لا صلاحية/);
+    await expect(
+      asUser(ADMIN, () => db.query(`select public.fn_set_booking_type_exam($1, $2)`, [gated, "00000000-0000-4000-8000-0000000000ff"])),
+    ).rejects.toThrow(/اختبارٍ شفهي من البرنامج نفسه/);
+    await asUser(ADMIN, () => db.query(`select public.fn_set_booking_type_exam($1, $2)`, [gated, examId]));
+    const audit = await db.query(
+      `select after ->> 'exam_id' e from public.audit_log where entity_id = $1 and action = 'booking_type_saved' order by created_at desc limit 1`,
+      [gated],
+    );
+    expect(audit.rows[0]!.e).toBe(examId);
+  });
+
+  it("**غير المتأهل** لا يُشعَر بفتحه، ولا يرى مواعيده، ولا يحجزها ولو استدعى الدالة", async () => {
+    await saveType(ADMIN, { id: gated, name: "الاختبار النهائي", visible: true, quota: 1, tracks: [], range: false, max: null, executors: 6 });
+    const notified = await db.query(`select count(*)::int n from public.notifications where ref_key = $1`, [`bookings_opened:${gated}`]);
+    expect(notified.rows[0]!.n).toBe(0);
+    expect(await bookableTypes(P1)).not.toContain(gated);
+    await expect(book(P1, slot)).rejects.toThrow(/لمن تأهّل للاختبار/);
+  });
+
+  it("**المتأهل** يرى ويحجز، والنوع غير المربوط كما كان", async () => {
+    await db.query(`update public.exams set entry_percentage = 0 where id = $1`, [examId]);
+    expect(await bookableTypes(P1)).toContain(gated);
+    expect(await bookableTypes(P1)).toContain(typeId);
+    expect(await book(P1, slot)).toBeTruthy();
+  });
+
+  it("**فكّ الربط** بالفارغ يعيد النوع بلا شرط", async () => {
+    await db.query(`update public.exams set entry_percentage = 100 where id = $1`, [examId]);
+    expect(await bookableTypes(P2)).not.toContain(gated);
+    await asUser(ADMIN, () => db.query(`select public.fn_set_booking_type_exam($1, null)`, [gated]));
+    expect(await bookableTypes(P2)).toContain(gated);
   });
 });
