@@ -27,6 +27,14 @@ describe("معايير التقييم المعلنة", () => {
     expect(questionCountRows([0, 1, 2, 3, 4, 5].map(track))).toBeNull();
   });
 
+  it("**أعداد الاختبار نفسه** تغلب النص حين تُضبط، والمسار بلا عدد يأخذ عدد الاختبار (adr/0078)", () => {
+    const tracks = ["أ", "ب", "ج"].map((name, i) => ({ id: `t${i}`, name }));
+    const exam = { questionCount: 15, trackCounts: { t0: 10, t2: 30 } };
+    expect(questionCountRows(tracks, exam)?.map((r) => r.count)).toEqual([10, 15, 30]);
+    expect(questionCountRows(tracks, { questionCount: 15, trackCounts: {} })).toBeNull();
+    expect(questionCountRows([], exam)).toBeNull();
+  });
+
   it("سبعة معايير خصم، لكلٍّ خصمٌ معلوم", () => {
     expect(DEDUCTIONS).toHaveLength(7);
     expect(DEDUCTIONS.map((d) => deductionLabel(d.points))).toEqual([

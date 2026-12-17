@@ -9,10 +9,18 @@ import { formatNumber } from "@/lib/format";
 export const QUESTIONS_BY_TRACK_ORDER = [10, 15, 20, 25, 30] as const;
 
 /**
- * أسطر بطاقة «عدد الأسئلة»: المسار بعدده. **لا تُعرض إلا والمسارات بعدد الأعداد المعلنة** — فالعدد يُربط
- * بالموضع لا بالمعرّف، وإعادة ترتيب المسارات أو أرشفة أحدها أو إضافة آخر تُنسب لمسارٍ عدد غيره (`د-١٤`).
+ * أسطر بطاقة «عدد الأسئلة»: المسار بعدده.
+ * - **من الاختبار نفسه** حين تُضبط أعداد مساراته (adr/0078): المعلن هو ما يُسحب، والمسار بلا عدد يأخذ عدد الاختبار.
+ * - **وإلا النص المعلن** بترتيب المسارات، ولا يُعرض إلا والمسارات بعدد الأعداد المعلنة — فالعدد يُربط بالموضع
+ *   لا بالمعرّف، وإعادة ترتيبها أو أرشفة أحدها أو إضافة آخر تُنسب لمسارٍ عدد غيره (`د-١٤`).
  */
-export function questionCountRows(tracks: readonly { id: string; name: string }[]): { id: string; name: string; count: number }[] | null {
+export function questionCountRows(
+  tracks: readonly { id: string; name: string }[],
+  exam: { questionCount: number; trackCounts: Record<string, number> } | null = null,
+): { id: string; name: string; count: number }[] | null {
+  if (exam && Object.keys(exam.trackCounts).length > 0) {
+    return tracks.length ? tracks.map((t) => ({ id: t.id, name: t.name, count: exam.trackCounts[t.id] ?? exam.questionCount })) : null;
+  }
   if (tracks.length !== QUESTIONS_BY_TRACK_ORDER.length) return null;
   return tracks.flatMap((t, i) => {
     const count = QUESTIONS_BY_TRACK_ORDER[i];

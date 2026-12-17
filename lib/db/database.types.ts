@@ -5396,6 +5396,7 @@ export type Database = {
           seconds_per_question: number
           stage: string
           track_id: string
+          track_question_counts: Json
         }[]
       }
       fn_public_track_sections: {

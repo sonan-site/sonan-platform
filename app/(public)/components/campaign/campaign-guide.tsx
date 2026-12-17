@@ -38,6 +38,8 @@ export type GuideExam = {
   secondsPerQuestion: number | null;
   prerequisiteName: string | null;
   awardPercentage: number | null;
+  /** عدد أسئلة الشفهي بالمسار (adr/0078) — فارغ حتى يُضبط. */
+  trackCounts: Record<string, number>;
 };
 
 export type GuideUpdate = { id: string; date: string; body: string };
@@ -87,7 +89,7 @@ export function CampaignGuide({
   const trackName = new Map(data.tracks.map((t) => [t.id, t.name]));
   /** معايير التقييم تخصّ الاختبار الشفهي — فلا قسم لبرنامجٍ بلا نهائيٍّ شفهي. */
   const finalExam = exams.find((e) => e.examType === "oral") ?? null;
-  const questionRows = questionCountRows(data.tracks);
+  const questionRows = questionCountRows(data.tracks, finalExam);
 
   const toc: [string, string, boolean][] = [
     ["about", "عن المسابقة", true],
