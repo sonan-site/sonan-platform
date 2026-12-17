@@ -150,10 +150,14 @@ function TypeFields({
       <Field id={id("max")} label="الحد الأقصى للوحدات" hint="فارغ بلا حد" error={err["rangeMax"]}>
         <Input id={id("max")} name="rangeMax" numeric latin defaultValue={type?.rangeMax ?? ""} />
       </Field>
-      {exams.length ? (
+      {exams.length || type?.examId ? (
         <Field id={id("exam")} label="لمن تأهّل لاختبار" hint="لا يرى المواعيد ولا يحجزها ولا يُشعَر بفتحها إلا المتأهل الآن" error={err["examId"]}>
           <Select id={id("exam")} name="examId" defaultValue={type?.examId ?? ""}>
             <option value="">بلا شرط</option>
+            {/* الربط القائم يبقى خياراً ولو خرج اختباره من القائمة — فلا يُفكّ بحفظٍ لم يقصده. */}
+            {type?.examId && !exams.some((e) => e.id === type.examId) ? (
+              <option value={type.examId}>الاختبار المربوط حالياً</option>
+            ) : null}
             {exams.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}

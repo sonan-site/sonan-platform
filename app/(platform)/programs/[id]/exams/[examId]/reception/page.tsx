@@ -63,8 +63,26 @@ export default async function ReceptionPage({
   }
 
   const sessionsAll = sessionsResult.data ?? [];
-  // الأيام التي فيها جلسات؛ واليوم المعروض: المطلوب، أو اليوم إن كان فيه جلسات، أو أقرب يومٍ قادم.
-  const days = [...new Set(sessionsAll.map((s) => toDateInput(s.scheduled_at)))].sort();
+
+  // مواعيد أنواع الحجز المربوطة بهذا الاختبار (adr/0079).
+  const typeIds = (typesResult.data ?? []).map((t) => t.id);
+  let slots: { id: string; starts_at: string }[] = [];
+  if (typeIds.length > 0) {
+    const { data, error: slotsError } = await db
+      .from("booking_slots")
+      .select("id, starts_at")
+      .in("type_id", typeIds)
+      .is("deleted_at", null)
+      .order("starts_at");
+    if (slotsError) return <ErrorState body="تعذّر جلب المواعيد." />;
+    slots = data ?? [];
+  }
+
+  // أيام الجلسات وأيام المواعيد معاً — فلا يختفي حاجزو يومٍ لم تُنشأ جلساته بعد.
+  // واليوم المعروض: المطلوب، أو اليوم إن كان من أيامه، أو أقرب يومٍ قادم.
+  const days = [
+    ...new Set([...sessionsAll.map((s) => toDateInput(s.scheduled_at)), ...slots.map((s) => toDateInput(s.starts_at))]),
+  ].sort();
   const today = toDateInput(now());
   const day =
     dayParam && days.includes(dayParam)
@@ -112,21 +130,14 @@ export default async function ReceptionPage({
   const sessionName = new Map(sessionsAll.map((s) => [s.id, s.name]));
   const trackName = new Map((tracksResult.data ?? []).map((t) => [t.id, t.name]));
 
-  // حاجزو اليوم: مواعيد أنواع الحجز المربوطة بهذا الاختبار (adr/0079) في اليوم المعروض.
-  const typeIds = (typesResult.data ?? []).map((t) => t.id);
+  // حاجزو اليوم المعروض.
   let bookers: ReceptionBooker[] = [];
-  if (typeIds.length > 0) {
-    const { data: slots, error: slotsError } = await db
-      .from("booking_slots")
-      .select("id, starts_at")
-      .in("type_id", typeIds)
-      .is("deleted_at", null)
-      .order("starts_at");
-    if (slotsError) return <ErrorState body="تعذّر جلب المواعيد." />;
-    const daySlots = (slots ?? []).filter((s) => toDateInput(s.starts_at) === day);
+  if (slots.length > 0) {
+    const daySlots = slots.filter((s) => toDateInput(s.starts_at) === day);
     const rosters = await Promise.all(daySlots.map((s) => db.rpc("fn_slot_roster", { p_slot_id: s.id })));
     if (rosters.some((r) => r.error)) return <ErrorState body="تعذّر جلب كشوف المواعيد." />;
     const trackOf = new Map((eligibility.data ?? []).map((r) => [r.participant_id, r.track_id]));
+    const statusOf = new Map((eligibility.data ?? []).map((r) => [r.participant_id, r.status]));
     bookers = daySlots.flatMap((slot, i) =>
       (rosters[i]!.data ?? []).map((r) => {
         const at = assignedAnywhere.get(r.participant_id);
@@ -140,10 +151,16 @@ export default async function ReceptionPage({
           sessionId: at?.sessionId ?? null,
           sessionName: at ? (sessionName.get(at.sessionId) ?? "—") : null,
           absent: at?.absent ?? false,
+          // الإسناد للمتأهل بقرار الفرز وحده (fn_move_participant).
+          qualified: statusOf.get(r.participant_id) === "qualified",
         };
       }),
     );
   }
+
+  // من حجز موعدين في اليوم يُعرض مرةً بأبكرهما (المواعيد مرتّبة).
+  const seen = new Set<string>();
+  bookers = bookers.filter((b) => (seen.has(b.participantId) ? false : (seen.add(b.participantId), true)));
 
   // الإسناد المباشر (الأربعاء والخميس بالتنسيق): المتأهلون غير المُسنَدين وغير الحاجزين اليوم.
   const bookedToday = new Set(bookers.map((b) => b.participantId));

@@ -8,7 +8,7 @@ import { Button, Field, Input, Select } from "@/components/shared/form";
 import { Card, Cards, Chip, Chips, Muted, TabHead } from "@/components/shared/steps";
 import type { FormState } from "@/lib/auth/form-state";
 import { formatDateBoth, formatNumber, formatTime } from "@/lib/format";
-import { moveParticipant } from "../actions";
+import { receiveParticipant } from "../actions";
 import styles from "../oral.module.css";
 
 export type ReceptionSession = {
@@ -34,6 +34,8 @@ export type ReceptionBooker = {
   sessionId: string | null;
   sessionName: string | null;
   absent: boolean;
+  /** متأهلٌ بقرار الفرز — شرط الإسناد. */
+  qualified: boolean;
 };
 
 type DirectRow = {
@@ -77,7 +79,7 @@ export function ReceptionView({
       router.refresh();
     });
   const assign = (sessionId: string, participantId: string) =>
-    run(() => moveParticipant(programId, examId, sessionId, participantId));
+    run(() => receiveParticipant(programId, examId, sessionId, participantId));
 
   // أقلّ الجلسات المفتوحة انتظاراً أولاً، ثم أقلّها إسناداً، ثم بترتيبها.
   const open = useMemo(
@@ -189,7 +191,11 @@ export function ReceptionView({
                           {b.name} <span className={styles.muted}>· {b.track}</span>
                         </span>
                         {b.sessionId === null ? (
-                          assignControls(b.participantId, b.name)
+                          b.qualified ? (
+                            assignControls(b.participantId, b.name)
+                          ) : (
+                            <span className={styles.pending}>لم يتأهل في الفرز — لا يُسنَد</span>
+                          )
                         ) : (
                           <span className={b.absent ? styles.pending : styles.ok}>
                             {b.absent ? `غاب — ${b.sessionName}` : `في ${b.sessionName}`}

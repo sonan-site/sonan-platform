@@ -107,7 +107,11 @@ export async function saveBookingType(_prev: FormState, form: FormData): Promise
   });
   const gatedNew = !v.typeId && v.examId !== null;
   const { data: savedId, error } = await save(v.typeId, gatedNew ? false : v.visible);
-  if (error) return { error: userMessage(error, "تعذّر حفظ نوع الحجز.") };
+  if (error) {
+    const msg = userMessage(error, "تعذّر حفظ نوع الحجز.");
+    // الربط سبق الحفظ في القائم ونفذ — فيُقال ذلك بدل أن يُظنّ أن شيئاً لم يتغيّر.
+    return { error: v.typeId ? `ضُبط شرط التأهل، ولم تُحفظ بقية التعديلات: ${msg}` : msg };
+  }
   if (gatedNew) {
     const linked = await db.rpc("fn_set_booking_type_exam", { p_type_id: savedId, p_exam_id: v.examId as string });
     if (linked.error) return { error: userMessage(linked.error, "عُرِّف النوع مخفياً وتعذّر ضبط شرط التأهل.") };

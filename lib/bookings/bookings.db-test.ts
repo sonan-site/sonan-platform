@@ -423,6 +423,26 @@ describe("حجز المواعيد · شرط التأهل للاختبار (adr/0
     expect(await book(P1, slot)).toBeTruthy();
   });
 
+  it("**بعد الفرز** الشرط قرار الفرز لا المعادلة (adr/0081)", async () => {
+    // حارسٌ يحصر `sorted_at` في الحسم — والحسم خارج هذا الاختبار، فيُكتب الحقل وحده بلا مشغّلات ثم يُعاد.
+    const raw = (sql: string, args: unknown[]) =>
+      db.query(`set session_replication_role = replica`).then(() => db.query(sql, args)).finally(() => db.query(`reset session_replication_role`));
+    const before = await db.query<{ status: string }>(`select status from public.participants where id = $1`, [pid[P2]]);
+    try {
+      await raw(`update public.exams set sorted_at = now(), entry_percentage = 0 where id = $1`, [examId]);
+      // المعادلة تمرّره، والفرز لم يؤهّله.
+      expect(await bookableTypes(P2)).not.toContain(gated);
+      await expect(book(P2, slot)).rejects.toThrow(/لمن تأهّل للاختبار/);
+      // والفرز أهّله والمعادلة لا تمرّره (استثناء).
+      await raw(`update public.exams set entry_percentage = 100 where id = $1`, [examId]);
+      await raw(`update public.participants set status = 'qualified' where id = $1`, [pid[P2]]);
+      expect(await bookableTypes(P2)).toContain(gated);
+    } finally {
+      await raw(`update public.participants set status = $2 where id = $1`, [pid[P2], before.rows[0]!.status]);
+      await raw(`update public.exams set sorted_at = null, entry_percentage = 100 where id = $1`, [examId]);
+    }
+  });
+
   it("**فكّ الربط** بالفارغ يعيد النوع بلا شرط", async () => {
     await db.query(`update public.exams set entry_percentage = 100 where id = $1`, [examId]);
     expect(await bookableTypes(P2)).not.toContain(gated);
