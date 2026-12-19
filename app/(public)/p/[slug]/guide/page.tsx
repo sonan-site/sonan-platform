@@ -69,6 +69,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     secondsPerQuestion: e.seconds_per_question,
     prerequisiteName: e.prerequisite_name,
     awardPercentage: e.award_percentage === null ? null : Number(e.award_percentage),
+    trackCounts: (e.track_question_counts ?? {}) as Record<string, number>,
   }));
 
   const materials = new Map(

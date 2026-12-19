@@ -234,6 +234,18 @@ export async function moveParticipant(
   return { notice: "نُقل المشارك." };
 }
 
+/** الإسناد من الاستقبال (adr/0080): الفعل نفسه وتحقّقه، وبلاغه إسنادٌ لا نقل. */
+export async function receiveParticipant(
+  programId: string,
+  examId: string,
+  sessionId: string,
+  participantId: string,
+): Promise<FormState> {
+  if (!ids({ programId, examId, sessionId, participantId })) return { error: "إسناد غير صالح." };
+  const result = await moveParticipant(programId, examId, sessionId, participantId);
+  return result.error ? result : { notice: "أُسند إلى اللجنة، وسُحبت أسئلته." };
+}
+
 export async function reopenEvaluation(
   programId: string,
   examId: string,

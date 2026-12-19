@@ -200,6 +200,8 @@ describe("إعدادات الاختبارات للعموم", () => {
       [
         "id", "name", "exam_type", "stage", "track_id", "entry_percentage", "pass_percentage",
         "max_attempts", "question_count", "seconds_per_question", "prerequisite_name", "award_percentage",
+        // عدد أسئلة الشفهي بالمسار (adr/0078) — يقرؤه الدليل العام، وهو معلنٌ للمشاركين أصلاً.
+        "track_question_counts",
       ].sort(),
     );
   });

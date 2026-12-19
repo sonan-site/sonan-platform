@@ -71,7 +71,7 @@ export default async function ExamsPage({
     db
       .from("exams")
       .select(
-        "id, name, exam_type, stage, track_id, pass_percentage, question_count, entry_percentage, prerequisite_exam_id, seconds_per_question, max_skips, max_attempts, scope_from_pct, scope_to_pct, opens_at, closes_at, eligibility_at, judge_count, award_percentage, difficulty_easy_pct, difficulty_medium_pct, difficulty_hard_pct",
+        "id, name, exam_type, stage, track_id, pass_percentage, question_count, entry_percentage, prerequisite_exam_id, seconds_per_question, max_skips, max_attempts, scope_from_pct, scope_to_pct, opens_at, closes_at, eligibility_at, judge_count, award_percentage, difficulty_easy_pct, difficulty_medium_pct, difficulty_hard_pct, track_question_counts",
       )
       .eq("program_id", id)
       .is("deleted_at", null)
@@ -140,6 +140,7 @@ export default async function ExamsPage({
     easyPct: e.difficulty_easy_pct,
     mediumPct: e.difficulty_medium_pct,
     hardPct: e.difficulty_hard_pct,
+    trackCounts: (e.track_question_counts ?? {}) as Record<string, number>,
   }));
 
   // نتائج كل اختبارٍ عن بعد — من دالةٍ تحرس الصلاحية وتشتقّ الأعلى.

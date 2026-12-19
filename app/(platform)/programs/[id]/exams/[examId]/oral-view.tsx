@@ -104,6 +104,7 @@ export function OralView({
   sessions,
   candidates,
   scores,
+  bookingLinked,
 }: {
   programId: string;
   examId: string;
@@ -119,6 +120,8 @@ export function OralView({
   sessions: SessionCard[];
   candidates: Person[];
   scores: ScoreRow[];
+  /** نوع حجزٍ مربوط بالاختبار (adr/0079): الإسناد من الاستقبال لا بالتوزيع الجماعي (adr/0080). */
+  bookingLinked: boolean;
 }) {
   const trackName = (id: string | null) => tracks.find((t) => t.id === id)?.name ?? "—";
   return (
@@ -143,6 +146,7 @@ export function OralView({
         judgeCount={judgeCount}
         sessions={sessions}
         candidates={candidates}
+        bookingLinked={bookingLinked}
       />
       <ScoresStep programId={programId} examId={examId} scores={scores} trackName={trackName} />
     </>
@@ -351,12 +355,14 @@ function SessionsStep({
   judgeCount,
   sessions,
   candidates,
+  bookingLinked,
 }: {
   programId: string;
   examId: string;
   judgeCount: number;
   sessions: SessionCard[];
   candidates: Person[];
+  bookingLinked: boolean;
 }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(createSession, EMPTY_FORM_STATE);
@@ -411,12 +417,19 @@ function SessionsStep({
         </span>
       }
     >
-      <FormActions>
-        <Button disabled={busy || sessions.length === 0} onClick={distributeAll}>
-          وزّع المتأهلين غير المُسنَدين
-        </Button>
-        {progress ? <span className={styles.muted}>{progress}</span> : null}
-      </FormActions>
+      {bookingLinked ? (
+        <Muted>
+          لهذا الاختبار مواعيد حجز، فيُسنَد كل مشارك يوم حضوره من{" "}
+          <Link href={`/programs/${programId}/exams/${examId}/reception`}>الاستقبال</Link>، لا بالتوزيع الجماعي.
+        </Muted>
+      ) : (
+        <FormActions>
+          <Button disabled={busy || sessions.length === 0} onClick={distributeAll}>
+            وزّع المتأهلين غير المُسنَدين
+          </Button>
+          {progress ? <span className={styles.muted}>{progress}</span> : null}
+        </FormActions>
+      )}
 
       {sessions.length === 0 ? <Muted>أنشئ الجلسات أولاً، ثم وزّع المتأهلين عليها.</Muted> : null}
 
