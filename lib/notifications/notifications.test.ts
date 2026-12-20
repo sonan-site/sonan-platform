@@ -68,6 +68,22 @@ describe("إعلان الاختبار التجريبي (adr/0073)", () => {
   });
 });
 
+describe("تذكير الاختبار التجريبي (adr/0082)", () => {
+  it("**النص المعتمد** بموعد الإغلاق بالتقويمين، ووجهته رحلته", () => {
+    const m = notificationMessage({ ...base, kind: "trial_reminder", decision: null, fields: "2027-01-21T20:59:59.999+00:00" });
+    expect(m.text).toBe(
+      "جرّب الاختبار النهائي قبل موعده — أتممت عشرة أيام من خطتك أو أكثر، وصار بإمكانك تجربة الاختبار التجريبي: " +
+        "أسئلة مما حفظته، ويختبرك فيها من تختاره على جوالك، ولك ثلاث محاولات. يبقى متاحاً حتى الخميس 13 شعبان 1448هـ (21 يناير).",
+    );
+    expect(m.href).toBe(`/journey/${base.participantId}`);
+  });
+
+  it("بلا موعد إغلاق: النص بلا جملة الموعد", () => {
+    const m = notificationMessage({ ...base, kind: "trial_reminder", decision: null, fields: null });
+    expect(m.text).toMatch(/ولك ثلاث محاولات\.$/);
+  });
+});
+
 describe("حدّ الوسم", () => {
   it("يقبل طابع القاعدة بأجزاء الثانية، ويردّ غيره", () => {
     expect(isTimestamp(base.createdAt)).toBe(true);
