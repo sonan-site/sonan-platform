@@ -8,11 +8,12 @@ import { Button, Field, FormActions, Select } from "@/components/shared/form";
 import { Modal } from "@/components/shared/modal";
 import { Card, Cards, Chip, Chips, Messages, Muted, TabHead } from "@/components/shared/steps";
 import { rangeUnits } from "@/lib/bookings/range";
-import { counted, HOURS, isWholeDay, SEATS, slotWhen } from "@/lib/bookings/words";
+import { counted, HOURS, slotWhen } from "@/lib/bookings/words";
 import { countPhrase, type Material } from "@/lib/programs/material";
 import { formatDateBoth, formatDateTime, formatNumber } from "@/lib/format";
 import type { TrackShare } from "@/lib/plans/engine";
 import { bookSlot, cancelMyBooking, changeMyBooking } from "./actions";
+import { SlotDays } from "./slot-days";
 
 export type BookableSlot = {
   id: string;
@@ -77,7 +78,6 @@ const ROW = {
 } as const;
 const ABSENT = { color: "var(--color-danger)" } as const;
 const SUB = { color: "var(--color-text-subtle)", fontSize: "var(--text-xs)" } as const;
-const END = { marginInlineStart: "auto", display: "flex", flexWrap: "wrap", gap: "var(--space-2)" } as const;
 const SECTION = { marginBlockStart: "var(--space-6)" } as const;
 
 const MODE_LABEL = { in_person: "حضوري", remote: "عن بعد" } as const;
@@ -264,42 +264,8 @@ export function MyBookingsView({
               </Chip>
               <Chip>يُغلق الحجز قبل الموعد بـ{counted(t.cutoffHours, HOURS)}</Chip>
             </Chips>
-            {t.slots.map((s) => {
-              const full = s.seatsLeft === 0;
-              const reason = s.mine
-                ? "محجوز لك"
-                : !s.open
-                  ? "أُغلق الحجز"
-                  : full
-                    ? "اكتمل"
-                    : remaining === 0
-                      ? "استنفدتَ رصيدك"
-                      : null;
-              return (
-                <div key={s.id} style={ROW}>
-                  <span>
-                    {slotWhen(s.startsAt, s.duration)}
-                  </span>
-                  <span style={SUB}><PlaceText place={s.place} /></span>
-                  {/* الموعد بلا وقت يبدأ منتصف الليل، فـ«قبل الموعد بكذا» توهم وقتاً آخر: يُعرض إغلاقه نصاً. */}
-                  {isWholeDay(s.startsAt, s.duration) && s.open ? (
-                    <span style={SUB}>يُغلق حجزه {formatDateTime(s.closesAt)}</span>
-                  ) : null}
-                  <span style={SUB}>
-                    {full ? "لا مقاعد باقية" : `باقٍ ${counted(s.seatsLeft, SEATS)}`}
-                  </span>
-                  <span style={END}>
-                    {reason ? (
-                      <span style={SUB}>{reason}</span>
-                    ) : (
-                      <Button variant="primary" onClick={() => open({ kind: "book", type: t, slot: s })}>
-                        احجز
-                      </Button>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
+            {remaining === 0 ? <p style={SUB}>استنفدتَ رصيدك في هذا النوع — ألغِ حجزاً أو عدّله لتختار غيره.</p> : null}
+            <SlotDays slots={t.slots} canBook={remaining !== 0} onBook={(s) => open({ kind: "book", type: t, slot: s })} />
           </section>
         );
       })}

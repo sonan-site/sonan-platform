@@ -1,0 +1,241 @@
+/* مواعيد النوع بالأيام: شريطٌ لكل يوم يُفتح على شبكة ساعاته (ق-٢٧). */
+
+.days {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+
+.day {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.head {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.head:hover {
+  background-image: linear-gradient(var(--color-brand-hover), var(--color-brand-hover));
+}
+
+.head:active {
+  background-image: linear-gradient(var(--color-brand-active), var(--color-brand-active));
+}
+
+.head:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+}
+
+.date {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.left {
+  font-size: var(--text-sm);
+  opacity: 0.8;
+}
+
+.body {
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.period {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.period::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* شبكةٌ متساوية الخلايا (ق-٢٦): ثلاث في الجوال، وست في الشاشة العريضة. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (min-width: 48rem) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.slot {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  align-content: center;
+  min-height: 3.75rem;
+  padding: var(--space-2) var(--space-1);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.slot:hover:not(:disabled) {
+  border-color: var(--color-brand);
+}
+
+.slot:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.time {
+  font-weight: var(--weight-bold);
+  font-size: var(--text-lg);
+  line-height: 1.2;
+}
+
+.seats {
+  font-size: var(--text-xs);
+  color: var(--color-success);
+}
+
+.few .seats {
+  color: var(--color-warning);
+}
+
+.full {
+  background: var(--color-surface-sunken);
+  border-color: transparent;
+  color: var(--color-text-subtle);
+  cursor: not-allowed;
+}
+
+.full .seats {
+  color: var(--color-text-subtle);
+}
+
+/* موعدٌ متاحٌ لغيره لا له (استنفد رصيده): يبقى مقروءاً، ويُفهم أنه لا يُضغط. */
+.slot:disabled:not(.mine, .full) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mine {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  cursor: default;
+}
+
+.mine .seats {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}
+
+.chosen {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-text-on-brand);
+}
+
+.chosen .seats {
+  color: var(--color-on-brand-warning);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-block-start: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.legend i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 4px;
+  border: 1.5px solid var(--color-border-strong);
+  background: var(--color-surface-raised);
+}
+
+.legend .few i {
+  border-color: var(--color-warning);
+}
+
+.legend .full i {
+  background: var(--color-surface-sunken);
+  border-color: transparent;
+}
+
+.legend .chosen i {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+}
+
+/* شريط الحجز: يلتصق بأسفل الشاشة ما دام موعدٌ مختاراً. */
+.bar {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-start: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-lg);
+}
+
+.bar p {
+  margin: 0;
+}
+
+.barWhen {
+  font-weight: var(--weight-bold);
+}
+
+.barPlace {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot:active:not(:disabled) {
+    transform: none;
+  }
+}
