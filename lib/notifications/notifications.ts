@@ -1,4 +1,5 @@
 import { fieldLabelsFromCsv } from "@/lib/accounts/field-changes";
+import { formatDateBoth } from "@/lib/format";
 import { z } from "@/lib/validation/z";
 
 /**
@@ -12,6 +13,7 @@ export const NOTIFICATION_KINDS = [
   "profile_corrected",
   "bookings_opened",
   "trial_opened",
+  "trial_reminder",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -62,6 +64,16 @@ export function notificationMessage(n: MyNotification): { text: string; href: st
     case "trial_opened": {
       const name = n.fields?.trim() || "الاختبار التجريبي";
       return { text: `${name} مفتوح — جرّب الاختبار النهائي قبل موعده`, href };
+    }
+    // تذكير التجريبي (adr/0082): نصّه المعتمد، وموعد إغلاقه في `fields` (حقل `body`)، ووجهته رحلته حيث بطاقته.
+    case "trial_reminder": {
+      const until = n.fields && !Number.isNaN(Date.parse(n.fields)) ? ` يبقى متاحاً حتى ${formatDateBoth(n.fields)}.` : "";
+      return {
+        text:
+          "جرّب الاختبار النهائي قبل موعده — أتممت عشرة أيام من خطتك أو أكثر، وصار بإمكانك تجربة الاختبار التجريبي: " +
+          `أسئلة مما حفظته، ويختبرك فيها من تختاره على جوالك، ولك ثلاث محاولات.${until}`,
+        href,
+      };
     }
   }
 }

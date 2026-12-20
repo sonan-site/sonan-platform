@@ -110,13 +110,13 @@ beforeAll(async () => {
   await db.connect();
   await db.query("begin");
 
-  await db.query(`create table public.zz_progress (units int not null)`);
+  await db.query(`create table public.zz_progress (units int not null, days int not null default 0)`);
   await db.query(`insert into public.zz_progress values (12)`);
   await db.query(`
     create or replace function public.fn_progress_at_unchecked(p_participant_id uuid, p_at timestamptz)
     returns table (done_days int, day_count int, units int, share_size int, percent numeric, reach_sequence int)
     language sql stable security definer set search_path = ''
-    as $f$ select 0, 40, z.units, 12, 50::numeric, null::int from public.zz_progress z $f$`);
+    as $f$ select z.days, 40, z.units, 12, 50::numeric, null::int from public.zz_progress z $f$`);
 
   for (const [i, uid] of [ADMIN, PLAYER, OTHER].entries()) {
     await db.query(`insert into auth.users (id, email, aud, role) values ($1, $2, 'authenticated', 'authenticated')`, [
@@ -459,6 +459,38 @@ describe("رحلتي والإدارة", () => {
         examId,
       ]);
       expect((await announce()).error).toMatch(/ليست مفتوحة/);
+    });
+  });
+});
+
+describe("تذكير التجريبي (adr/0082)", () => {
+  const remind = () => as<{ n: number }>(ADMIN, `select public.fn_remind_trial($1) n`, [examId]);
+
+  it("لمن أتمّ **عشرة أيام** ولم يجرّب، مرةً للاختبار، وبموعد إغلاقه", async () => {
+    await scenario(async () => {
+      await db.query(`update public.zz_progress set days = 9`);
+      expect((await remind()).rows[0]!.n).toBe(0);
+      await db.query(`update public.zz_progress set days = 10`);
+      expect((await remind()).rows[0]!.n).toBe(1);
+      expect((await remind()).rows[0]!.n).toBe(0);
+      const note = (
+        await as<{ body: string }>(PLAYER, `select body from public.fn_my_notifications() where kind = 'trial_reminder'`)
+      ).rows[0];
+      const closes = (await one(`select closes_at from public.exams where id = $1`, [examId])).closes_at as Date | null;
+      expect(note!.body === null ? null : Date.parse(note!.body)).toBe(closes ? closes.getTime() : null);
+    });
+  });
+
+  it("لا يصل **من جرّب**، ولا يرسله غير المدير، ولا خارج النافذة", async () => {
+    await scenario(async () => {
+      await db.query(`update public.zz_progress set days = 20`);
+      await start();
+      expect((await remind()).rows[0]!.n).toBe(0);
+      expect((await as(PLAYER, `select public.fn_remind_trial($1)`, [examId])).error).toMatch(/لا تملك/);
+      await db.query(`update public.exams set opens_at = now() + interval '1 day', closes_at = now() + interval '9 days' where id = $1`, [
+        examId,
+      ]);
+      expect((await remind()).error).toMatch(/ليست مفتوحة/);
     });
   });
 });

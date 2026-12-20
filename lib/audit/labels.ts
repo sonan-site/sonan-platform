@@ -30,6 +30,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   exam_settings_changed: "تعديل إعدادات اختبار",
   question_pattern_changed: "تعديل نمط أسئلة",
   trial_announced: "إعلان اختبار تجريبي",
+  trial_reminded: "تذكير اختبار تجريبي",
   qualification_corrected: "تصحيح فرز مشارك",
   session_judge_removed: "إخراج محكّم من لجنة",
   evaluation_marked: "تقييم محكّم لسؤال",

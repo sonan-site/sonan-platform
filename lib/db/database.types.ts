@@ -5578,6 +5578,7 @@ export type Database = {
         }[]
       }
       fn_registration_state: { Args: { p_program_id: string }; Returns: string }
+      fn_remind_trial: { Args: { p_exam_id: string }; Returns: number }
       fn_remove_custom_plan: { Args: { p_plan_id: string }; Returns: undefined }
       fn_reopen_evaluation: {
         Args: {
@@ -5955,6 +5956,7 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_trial_reminder_days: { Args: never; Returns: number }
       fn_trial_result: { Args: { p_attempt_id: string }; Returns: Json }
       fn_trial_state: {
         Args: { p_attempt_id: string; p_index?: number }
