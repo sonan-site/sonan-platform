@@ -38,6 +38,19 @@ describe("التجريبي (adr/0073)", () => {
     expect(() => parseTrialState({ status: "x" })).toThrow();
   });
 
+  it("**«أحاديث تحتاج مراجعة»** بنصّها، وغيابها قائمةٌ فارغة (adr/0083)", () => {
+    const s = parseTrialState({
+      status: "submitted",
+      exam: "ت",
+      attempt_no: 1,
+      max_attempts: 3,
+      result: { total: 3, review: [{ text: "اقرأ", answer: "نص الحديث" }] },
+    });
+    expect(s).toMatchObject({ result: { review: [{ text: "اقرأ", answer: "نص الحديث" }] } });
+    const none = parseTrialState({ status: "submitted", exam: "ت", attempt_no: 1, max_attempts: 3, result: { total: 3 } });
+    expect(none).toMatchObject({ result: { review: [] } });
+  });
+
   it("**التكرار لا يتجاوز ٢٠** ولا يقبل سالباً", () => {
     expect(marksList({ a: 25, b: -1 })).toHaveLength(20);
   });

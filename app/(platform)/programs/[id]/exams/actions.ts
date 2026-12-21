@@ -334,6 +334,8 @@ const criterionSchema = z.object({
     .trim()
     .max(300, "الوصف لا يزيد عن 300 حرف")
     .transform((v) => (v === "" ? null : v)),
+  /** «لم يحفظ» (adr/0083): يصفّر درجة السؤال في النهائي والتجريبي. */
+  zeroes: z.boolean(),
 });
 
 export async function addCriterion(_prev: FormState, form: FormData): Promise<FormState> {
@@ -342,6 +344,7 @@ export async function addCriterion(_prev: FormState, form: FormData): Promise<Fo
     label: form.get("label"),
     deductionValue: form.get("deductionValue"),
     description: String(form.get("description") ?? ""),
+    zeroes: form.get("zeroes") === "on",
   });
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
   const denied = await guard(parsed.data.programId);
@@ -363,6 +366,7 @@ export async function addCriterion(_prev: FormState, form: FormData): Promise<Fo
     label: parsed.data.label,
     deduction_value: parsed.data.deductionValue,
     description: parsed.data.description,
+    zeroes_question: parsed.data.zeroes,
     sort_order: (last?.sort_order ?? -1) + 1,
   });
   if (error) return { error: "تعذّرت إضافة المعيار." };
@@ -401,6 +405,7 @@ export async function updateCriterion(_prev: FormState, form: FormData): Promise
     label: form.get("label"),
     deductionValue: form.get("deductionValue"),
     description: String(form.get("description") ?? ""),
+    zeroes: form.get("zeroes") === "on",
   });
   if (!id.success) return { error: "معيار غير معروف." };
   if (!parsed.success) return { fieldErrors: toFieldErrors(parsed.error.issues) };
@@ -410,18 +415,19 @@ export async function updateCriterion(_prev: FormState, form: FormData): Promise
   const db = await createClient();
   const { data: current } = await db
     .from("deduction_criteria")
-    .select("label, deduction_value")
+    .select("label, deduction_value, zeroes_question")
     .eq("id", id.data)
     .eq("program_id", parsed.data.programId)
     .is("deleted_at", null)
     .maybeSingle();
   if (!current) return { error: "المعيار غير موجود." };
   // ما لم يتغيّر لا يُرسَل، فوصف المستعمَل يُعدَّل وحده بلا رفض.
-  const changes: { description: string | null; label?: string; deduction_value?: number } = {
+  const changes: { description: string | null; label?: string; deduction_value?: number; zeroes_question?: boolean } = {
     description: parsed.data.description,
   };
   if (current.label !== parsed.data.label) changes.label = parsed.data.label;
   if (Number(current.deduction_value) !== parsed.data.deductionValue) changes.deduction_value = parsed.data.deductionValue;
+  if (current.zeroes_question !== parsed.data.zeroes) changes.zeroes_question = parsed.data.zeroes;
 
   const { data, error } = await db
     .from("deduction_criteria")

@@ -413,13 +413,19 @@ describe("حجز المواعيد · شرط التأهل للاختبار (adr/0
     const notified = await db.query(`select count(*)::int n from public.notifications where ref_key = $1`, [`bookings_opened:${gated}`]);
     expect(notified.rows[0]!.n).toBe(0);
     expect(await bookableTypes(P1)).not.toContain(gated);
-    await expect(book(P1, slot)).rejects.toThrow(/لمن تأهّل للاختبار/);
+    await expect(book(P1, slot)).rejects.toThrow(/لمن تأهّل للاختبار — لم تبلغ نسبة الإنجاز المطلوبة بعد/);
   });
 
-  it("**المتأهل** يرى ويحجز، والنوع غير المربوط كما كان", async () => {
+  it("**المتأهل** يرى ويحجز، والنوع غير المربوط كما كان، والمربوط يُعرف (adr/0083)", async () => {
     await db.query(`update public.exams set entry_percentage = 0 where id = $1`, [examId]);
     expect(await bookableTypes(P1)).toContain(gated);
     expect(await bookableTypes(P1)).toContain(typeId);
+    const forExam = await asUser(P1, async () =>
+      (await db.query<{ type_id: string; for_exam: boolean }>(`select distinct type_id, for_exam from public.fn_my_bookable($1)`, [pid[P1]]))
+        .rows,
+    );
+    expect(forExam.find((r) => r.type_id === gated)!.for_exam).toBe(true);
+    expect(forExam.find((r) => r.type_id === typeId)!.for_exam).toBe(false);
     expect(await book(P1, slot)).toBeTruthy();
   });
 

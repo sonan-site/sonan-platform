@@ -1229,6 +1229,7 @@ export type Database = {
           question_id: string | null
           sort_order: number
           updated_at: string
+          zeroes_question: boolean
         }
         ComputedFields: never
         Insert: {
@@ -1242,6 +1243,7 @@ export type Database = {
           question_id?: string | null
           sort_order?: number
           updated_at?: string
+          zeroes_question?: boolean
         }
         Update: {
           created_at?: string
@@ -1254,6 +1256,7 @@ export type Database = {
           question_id?: string | null
           sort_order?: number
           updated_at?: string
+          zeroes_question?: boolean
         }
         Relationships: [
           {
@@ -4975,6 +4978,7 @@ export type Database = {
           cutoff_hours: number
           description: string
           duration_minutes: number
+          for_exam: boolean
           mine: boolean
           mode: Database["public"]["Enums"]["booking_mode"]
           place: string

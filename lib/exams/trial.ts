@@ -36,6 +36,8 @@ export type TrialResult = {
   errors: { label: string; count: number }[];
   /** الأسئلة التي فيها خطأ، بنص حديثها وأخطائها. */
   mistakes: { text: string; pattern: string | null; answer: string; opened: number; errors: { label: string; count: number }[] }[];
+  /** «أحاديث تحتاج مراجعة» (adr/0083): ما عُلِّم «لم يحفظ»، بنصّه الصحيح، ودرجة سؤاله صفر كالنهائي. */
+  review: { text: string; answer: string }[];
 };
 
 export type TrialState =
@@ -105,6 +107,12 @@ export function parseTrialResult(raw: unknown): TrialResult {
       ? r.mistakes.map((m) => {
           const x = rec(m);
           return { text: str(x.text), pattern: opt(x.pattern), answer: str(x.answer), opened: num(x.opened), errors: errors(x.errors) };
+        })
+      : [],
+    review: Array.isArray(r.review)
+      ? r.review.map((m) => {
+          const x = rec(m);
+          return { text: str(x.text), answer: str(x.answer) };
         })
       : [],
   };

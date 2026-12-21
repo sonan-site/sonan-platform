@@ -338,6 +338,36 @@ describe("التحكيم", () => {
     }
   });
 
+  it("**«لم يحفظ» يصفّر السؤال** مهما كان معه، والورقة تعرفه، وتصفيره لا يتغيّر بعد استعماله (adr/0083)", async () => {
+    await db.query("savepoint zeroes");
+    try {
+      const notMem = (
+        await one(
+          `insert into public.deduction_criteria (program_id, label, deduction_value, zeroes_question, sort_order)
+           values ($1, 'لم يحفظ', 10, true, 99) returning id`,
+          [programId],
+        )
+      ).id;
+      const s = (await sheet(J2, "A"))!;
+      const [q0, q1, q2] = s.questions.map((q) => q.id);
+      await mark(J2, "A", q0!, [notMem]);
+      await mark(J2, "A", q1!, [notMem, hesitate]);
+      const done = (await mark(J2, "A", q2!, [hesitate])).rows[0]!.s as Sheet & {
+        questions: { id: string; criteria: { id: string; zeroes: boolean }[] }[];
+      };
+      // ق٠ وق١ صفر (لا سالب بخصمٍ معه)، وق٢ ٢ − ½.
+      expect(Number(done.total)).toBe(1.5);
+      const crit = done.questions[0]!.criteria;
+      expect(crit.find((c) => c.id === notMem)!.zeroes).toBe(true);
+      expect(crit.find((c) => c.id === hesitate)!.zeroes).toBe(false);
+      expect(
+        (await as(ADMIN, `update public.deduction_criteria set zeroes_question = false where id = $1`, [notMem])).error,
+      ).toMatch(/خُصم بهذا المعيار/);
+    } finally {
+      await db.query("rollback to savepoint zeroes");
+    }
+  });
+
   it("**لا درجة نهائية قبل اعتماد اللجنة كلها** (`BR-SESS-02`)، ثم المتوسط", async () => {
     const before = await as<{ participant_id: string; percent: string | null }>(
       ADMIN,

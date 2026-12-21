@@ -4,7 +4,15 @@
  */
 
 /** `archived`: مؤرشفٌ بقي ظاهراً لأنه معلَّمٌ عليه — لا خصمٌ خفي (الهجرة ٠٨٧). */
-export type SheetCriterion = { id: string; label: string; value: number; archived: boolean; description: string | null };
+export type SheetCriterion = {
+  id: string;
+  label: string;
+  value: number;
+  archived: boolean;
+  description: string | null;
+  /** «لم يحفظ» (adr/0083): يصفّر درجة السؤال مهما كان معه. */
+  zeroes: boolean;
+};
 
 export type SheetQuestion = {
   id: string;
@@ -65,6 +73,7 @@ export function parseSheet(raw: unknown): JudgeSheet {
             label: String(c.label ?? ""),
             value: num(c.value),
             archived: c.archived === true,
+            zeroes: c.zeroes === true,
             description: typeof c.description === "string" && c.description !== "" ? c.description : null,
           }))
         : [],
@@ -73,10 +82,12 @@ export function parseSheet(raw: unknown): JudgeSheet {
 }
 
 /**
- * درجة سؤالٍ عند المحكّم: درجته ناقصاً قيمة كل معيارٍ بعدد مراته وخصم كل حديثٍ مفتوح، لا تنزل عن صفر
- * — كالقاعدة (`fn_evaluation_total`).
+ * درجة سؤالٍ عند المحكّم: درجته ناقصاً قيمة كل معيارٍ بعدد مراته وخصم كل حديثٍ مفتوح، لا تنزل عن صفر،
+ * وصفرٌ إن عُلِّم بمعيارٍ مصفِّر — كالقاعدة (`fn_evaluation_total`).
  */
 export function questionScore(q: SheetQuestion): number {
+  const zeroes = new Set(q.criteria.filter((c) => c.zeroes).map((c) => c.id));
+  if (q.marked.some((id) => zeroes.has(id))) return 0;
   const value = new Map(q.criteria.map((c) => [c.id, c.value]));
   const off = q.marked.reduce((s, id) => s + (value.get(id) ?? 0), 0) + (q.openingDeduction ?? 0) * q.opened.length;
   return Math.max(0, q.score - off);

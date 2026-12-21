@@ -65,7 +65,14 @@ export type ExamSettings = {
   trackCounts: Record<string, number>;
 };
 
-export type CriterionRow = { id: string; label: string; value: number; description: string | null };
+export type CriterionRow = {
+  id: string;
+  label: string;
+  value: number;
+  description: string | null;
+  /** «لم يحفظ» (adr/0083): يصفّر السؤال في النهائي والتجريبي. */
+  zeroes: boolean;
+};
 
 export type Difficulty = "easy" | "medium" | "hard";
 
@@ -218,6 +225,7 @@ function settingsSummary(e: ExamSettings, exams: ExamSettings[], tracks: Track[]
     if (byTrack.length) {
       parts.push(`بالمسار: ${byTrack.map((t) => `${t.name} ${formatNumber(e.trackCounts[t.id]!)}`).join("، ")} سؤالاً`);
     }
+    parts.push("الأسئلة من خطة المسار كاملة");
     parts.push(`${formatNumber(e.judgeCount ?? 0)} محكّمين`, `الجائزة من ${pct(e.awardPercentage ?? 0)}`);
     parts.push(e.eligibilityOn ? `الإنجاز يُحتسب حتى ${e.eligibilityOn}` : "لحظة احتساب الإنجاز لم تُحدَّد");
   }
@@ -622,7 +630,7 @@ function CriteriaStep({ programId, criteria }: { programId: string; criteria: Cr
 
   const columns: Column<CriterionRow>[] = [
     { key: "label", header: "المعيار", primary: true, render: (c) => c.label },
-    { key: "value", header: "الخصم", align: "end", render: (c) => `−${formatNumber(c.value)}` },
+    { key: "value", header: "الخصم", align: "end", render: (c) => (c.zeroes ? "السؤال صفر" : `−${formatNumber(c.value)}`) },
     { key: "description", header: "الوصف للمحكّم", render: (c) => c.description ?? "—" },
     {
       key: "actions",
@@ -731,6 +739,13 @@ function CriterionFields({
           required
           defaultValue={criterion?.value ?? 0.5}
         />
+      </Field>
+      <Field
+        id={`${prefix}Zeroes`}
+        label="يصفّر السؤال"
+        hint="مثل «لم يحفظ»: درجة السؤال صفرٌ مهما كانت القيمة، في النهائي والتجريبي. وفي التجريبي يُعرض للمراجعة أيضاً."
+      >
+        <input id={`${prefix}Zeroes`} name="zeroes" type="checkbox" defaultChecked={criterion?.zeroes ?? false} />
       </Field>
       <Field
         id={`${prefix}Desc`}

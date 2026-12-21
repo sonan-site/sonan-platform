@@ -6,9 +6,11 @@ import { Button } from "@/components/shared/form";
 import { HadithAnswer, keyedCount } from "@/components/shared/hadith-answer";
 import { CountButton, CriteriaGuide } from "@/components/shared/marking";
 import { Modal } from "@/components/shared/modal";
+import { ScopeNote } from "@/components/shared/scope-note";
 import { formatDateBoth, formatNumber, formatPercent } from "@/lib/format";
 import { bumpMark, countMarks, openedFromCount } from "@/lib/exams/opening";
 import type { TrialQuestion, TrialResult, TrialState } from "@/lib/exams/trial";
+import { TRIAL_SCOPE_NOTE } from "@/lib/exams/scope-note";
 import { lastExamMoment } from "@/lib/participants/exam-card";
 import { finishTrial, markTrialQuestion, startTrial, visitTrialQuestion } from "./trial-actions";
 import styles from "./exam.module.css";
@@ -140,6 +142,7 @@ export function TrialRunner({
   return (
     <section className={styles.intro}>
       <h1>{name}: جرّب الاختبار النهائي قبل موعده</h1>
+      <ScopeNote text={TRIAL_SCOPE_NOTE} />
       <h2 className={styles.sub}>لماذا؟</h2>
       <p>
         الاختبار النهائي شفهي أمام محكّم: يقرأ عليك السؤال، فتجيب من حفظك، ويرصد أخطاءك. والتجريبي يضعك في الموقف نفسه
@@ -391,6 +394,22 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
                   {[...m.errors.map((e) => (e.count > 1 ? `${e.label} ×${formatNumber(e.count)}` : e.label)),
                     ...(m.opened > 0 ? [m.opened > 1 ? `مفتاح البداية ×${formatNumber(m.opened)}` : "مفتاح البداية"] : [])].join(" · ")}
                 </p>
+                <HadithAnswer answer={m.answer} openingWords={null} title="النص الصحيح" />
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+      {result.review.length > 0 ? (
+        <>
+          <h2 className={styles.sub}>أحاديث تحتاج مراجعة</h2>
+          <p className={styles.muted}>
+            قال مختبِرك إنك لم تحفظها، فحُسبت درجة سؤالها صفراً، كما تُحسب في النهائي. راجعها قبل موعده.
+          </p>
+          <ol className={styles.mistakes}>
+            {result.review.map((m, i) => (
+              <li key={i}>
+                <p className={styles.qText}>{m.text}</p>
                 <HadithAnswer answer={m.answer} openingWords={null} title="النص الصحيح" />
               </li>
             ))}

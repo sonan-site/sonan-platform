@@ -46,6 +46,23 @@ describe("ورقة المحكّم", () => {
     expect(questionScore({ ...q, openingDeduction: null })).toBe(9);
   });
 
+  it("**«لم يحفظ» يصفّر السؤال** ولو كانت قيمته أقل من درجته (adr/0083)", () => {
+    const q = parseSheet({
+      ...raw,
+      questions: [
+        {
+          ...raw.questions[0],
+          score: "10",
+          marked: ["c3"],
+          criteria: [...raw.questions[0]!.criteria, { id: "c3", label: "لم يحفظ", value: "1", zeroes: true }],
+        },
+      ],
+    }).questions[0]!;
+    expect(q.criteria.map((c) => c.zeroes)).toEqual([false, false, true]);
+    expect(questionScore(q)).toBe(0);
+    expect(questionScore({ ...q, marked: ["c1"] })).toBe(9.5);
+  });
+
   it("وغير المتوقَّع يُرفض", () => {
     expect(() => parseSheet(null)).toThrow();
     expect(() => parseSheet({ participant: {} })).toThrow();
