@@ -70,7 +70,7 @@ export type CriterionRow = {
   label: string;
   value: number;
   description: string | null;
-  /** «لم يحفظ» (adr/0083): يصفّر السؤال في النهائي، ولا يُخصم في التجريبي. */
+  /** «لم يحفظ» (adr/0083): يصفّر السؤال في النهائي والتجريبي. */
   zeroes: boolean;
 };
 
@@ -743,7 +743,7 @@ function CriterionFields({
       <Field
         id={`${prefix}Zeroes`}
         label="يصفّر السؤال"
-        hint="مثل «لم يحفظ»: درجة السؤال صفرٌ في النهائي مهما كانت القيمة، ولا يُخصم في التجريبي بل يُعرض للمراجعة."
+        hint="مثل «لم يحفظ»: درجة السؤال صفرٌ مهما كانت القيمة، في النهائي والتجريبي. وفي التجريبي يُعرض للمراجعة أيضاً."
       >
         <input id={`${prefix}Zeroes`} name="zeroes" type="checkbox" defaultChecked={criterion?.zeroes ?? false} />
       </Field>

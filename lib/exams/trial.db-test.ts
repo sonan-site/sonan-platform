@@ -351,7 +351,7 @@ describe("المحاولة", () => {
     });
   });
 
-  it("**«لم يحفظ» لا يُخصم في التجريبي**، وسؤاله في «أحاديث تحتاج مراجعة» لا في الأخطاء (adr/0083)", async () => {
+  it("**«لم يحفظ» يصفّر السؤال في التجريبي**، وسؤاله في «أحاديث تحتاج مراجعة» لا في الأخطاء (adr/0083)", async () => {
     await scenario(async () => {
       const notMem = (
         await one(
@@ -374,8 +374,8 @@ describe("المحاولة", () => {
         mistakes: { text: string }[];
         review: { text: string; answer: string }[];
       };
-      // بلا تصفير: الأول ١٠، والثاني ١٠ − ½ بالتردد وحده، والثالث سليم.
-      expect(r).toMatchObject({ clean: 1, score: 29.5, max_score: 30, errors: [{ label: "التردد", count: 1 }] });
+      // الأول صفر، والثاني صفر ولو كان معه تردّد، والثالث سليم ١٠.
+      expect(r).toMatchObject({ clean: 1, score: 10, max_score: 30, errors: [{ label: "التردد", count: 1 }] });
       expect(r.review).toHaveLength(2);
       expect(r.review[0]!.answer).toMatch(/نص الحديث/);
       // الأول «لم يحفظ» وحده فلا يُكرَّر في الأخطاء، والثاني فيه تردّدٌ معه.

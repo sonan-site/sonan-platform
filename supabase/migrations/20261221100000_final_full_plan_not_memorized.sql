@@ -7,7 +7,7 @@
 -- ١ · fn_exam_pool: الشفهي (النهائي) من نصيب مساره كله، لا ممّا بلغه في لقطة الأهلية. والتجريبي كما هو
 --     (ممّا بلغه الآن)، وعن بعد كما هو. وحصص الكتب في fn_draw_paper تتبع المجمَّع، فتصير على الخطة كلها.
 -- ٢ · deduction_criteria.zeroes_question: معيارٌ يصفّر درجة السؤال في النهائي («لم يحفظ»: عجز عن البدء
---     بعد مفتاح البداية). وفي التجريبي لا يُخصم به، ويُعرض سؤاله في «أحاديث تحتاج مراجعة».
+--     بعد مفتاح البداية)، في النهائي والتجريبي. وفي التجريبي يُعرض سؤاله أيضاً في «أحاديث تحتاج مراجعة».
 --     fn_evaluation_total وfn_trial_result وfn_judge_sheet تقرؤه، وحارس المعيار المستعمَل يشمله.
 -- ٣ · fn_booking_place: رسالة الرفض بالنسبة لا بإتمام الخطة.
 -- ٤ · fn_my_bookable: عمود for_exam (نوعٌ مربوط باختبار)، لتنبيه صفحة الحجز أن أسئلة النهائي من الخطة كاملة.
@@ -80,19 +80,22 @@ as $$
 $$;
 revoke all on function public.fn_evaluation_total(uuid) from public;
 
--- التجريبي: المصفِّر لا يُخصم ولا يُعدّ في الأخطاء؛ سؤاله في review (نصّه وجوابه) لا في mistakes
--- إلا إن كان فيه خطأٌ غيره.
+-- التجريبي كالنهائي (قرار الراعي ٢١ ديسمبر ١٥:١٥): المصفِّر يجعل السؤال صفراً، ولا يُعدّ في الأخطاء؛
+-- سؤاله في review (نصّه وجوابه) لا في mistakes إلا إن كان فيه خطأٌ غيره.
 select pg_temp.patch_n('public.fn_trial_result(uuid)'::regprocedure,
-$o$             - coalesce((select sum(c.deduction_value * (m.value)::int)
+$o$           greatest(0, q.score
+             - coalesce((select sum(c.deduction_value * (m.value)::int)
                          from jsonb_each_text(r.marks) m
-                         join public.deduction_criteria c on c.id = (m.key)::uuid), 0)$o$,
-$n$             - coalesce((select sum(c.deduction_value * (m.value)::int)
+                         join public.deduction_criteria c on c.id = (m.key)::uuid), 0)
+             - coalesce(qp.opening_deduction, 0) * cardinality(r.opened)) as got$o$,
+$n$           case when exists (select 1 from jsonb_each_text(r.marks) m
+                             join public.deduction_criteria c on c.id = (m.key)::uuid
+                             where c.zeroes_question) then 0
+           else greatest(0, q.score
+             - coalesce((select sum(c.deduction_value * (m.value)::int)
                          from jsonb_each_text(r.marks) m
-                         join public.deduction_criteria c on c.id = (m.key)::uuid
-                         where not c.zeroes_question), 0)$n$);
-select pg_temp.patch_n('public.fn_trial_result(uuid)'::regprocedure,
-$o$             - coalesce(qp.opening_deduction, 0) * cardinality(r.opened)) as got$o$,
-$n$             - coalesce(qp.opening_deduction, 0) * cardinality(r.opened)) as got,
+                         join public.deduction_criteria c on c.id = (m.key)::uuid), 0)
+             - coalesce(qp.opening_deduction, 0) * cardinality(r.opened)) end as got,
            exists (select 1 from jsonb_each_text(r.marks) m
                    join public.deduction_criteria c on c.id = (m.key)::uuid
                    where c.zeroes_question) as not_memorized,

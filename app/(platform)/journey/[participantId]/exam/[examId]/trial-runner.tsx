@@ -404,7 +404,7 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
         <>
           <h2 className={styles.sub}>أحاديث تحتاج مراجعة</h2>
           <p className={styles.muted}>
-            قال مختبِرك إنك لم تحفظها، ولم تُخصم في التجريبي. وفي النهائي تُحسب درجة السؤال الذي لم تحفظه صفراً.
+            قال مختبِرك إنك لم تحفظها، فحُسبت درجة سؤالها صفراً، كما تُحسب في النهائي. راجعها قبل موعده.
           </p>
           <ol className={styles.mistakes}>
             {result.review.map((m, i) => (
