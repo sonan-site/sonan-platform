@@ -121,7 +121,7 @@ export function SheetView({
                 <CountButton
                   key={c.id}
                   label={c.archived ? `${c.label} (مؤرشف)` : c.label}
-                  hint={`−${formatNumber(c.value)}`}
+                  hint={c.zeroes ? "السؤال صفر" : `−${formatNumber(c.value)}`}
                   count={countMarks(q.marked).get(c.id) ?? 0}
                   max={20}
                   disabled={pending || sheet.approved}

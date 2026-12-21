@@ -9,6 +9,8 @@ import {
   DEDUCTIONS,
   DEDUCTIONS_INTRO,
   DEDUCTIONS_NOTE,
+  FINAL_SCOPE_RULE,
+  NOT_MEMORIZED,
   OPENING_KEY,
   SCORING_STEPS,
   awardNotes,
@@ -246,6 +248,7 @@ export function CampaignGuide({
                     {e.trackId && trackName.get(e.trackId) ? <p className={guide.note}>خاصٌّ بـ{trackName.get(e.trackId)}</p> : null}
                     <ul className={guide.rules}>
                       {e.entryPercentage ? <li>يُدخل بإتمام {pct(e.entryPercentage)} من الخطة.</li> : null}
+                      {e.examType === "oral" ? <li>{FINAL_SCOPE_RULE}</li> : null}
                       {e.prerequisiteName ? <li>ويُشترط اجتياز «{e.prerequisiteName}».</li> : null}
                       <li>النجاح بـ{pct(e.passPercentage)}.</li>
                       {e.examType === "remote" ? (
@@ -306,6 +309,11 @@ export function CampaignGuide({
                       <b>{OPENING_KEY.name}</b>
                       <span>بحسب النمط</span>
                       <p>{OPENING_KEY.description}</p>
+                    </li>
+                    <li>
+                      <b>{NOT_MEMORIZED.name}</b>
+                      <span>السؤال صفر</span>
+                      <p>{NOT_MEMORIZED.description}</p>
                     </li>
                   </ul>
                   <p className={guide.note}>{DEDUCTIONS_NOTE}</p>

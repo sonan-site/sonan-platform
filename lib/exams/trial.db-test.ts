@@ -351,6 +351,67 @@ describe("المحاولة", () => {
     });
   });
 
+  it("**«لم يحفظ» لا يُخصم في التجريبي**، وسؤاله في «أحاديث تحتاج مراجعة» لا في الأخطاء (adr/0083)", async () => {
+    await scenario(async () => {
+      const notMem = (
+        await one(
+          `insert into public.deduction_criteria (program_id, label, deduction_value, zeroes_question, sort_order)
+           values ($1, 'لم يحفظ', 10, true, 99) returning id`,
+          [programId],
+        )
+      ).id;
+      const a = (await start()).rows[0]!.id;
+      const qs = (await stateOf(a)).rows[0]!.s.questions!;
+      const [q1, q2, q3] = qs.map((q) => q.id);
+      await mark(a, q1!, [notMem]);
+      await mark(a, q2!, [notMem, hesitate]);
+      await mark(a, q3!, []);
+      const r = (await finish(a)).rows[0]!.s.result as unknown as {
+        clean: number;
+        score: number;
+        max_score: number;
+        errors: { label: string; count: number }[];
+        mistakes: { text: string }[];
+        review: { text: string; answer: string }[];
+      };
+      // بلا تصفير: الأول ١٠، والثاني ١٠ − ½ بالتردد وحده، والثالث سليم.
+      expect(r).toMatchObject({ clean: 1, score: 29.5, max_score: 30, errors: [{ label: "التردد", count: 1 }] });
+      expect(r.review).toHaveLength(2);
+      expect(r.review[0]!.answer).toMatch(/نص الحديث/);
+      // الأول «لم يحفظ» وحده فلا يُكرَّر في الأخطاء، والثاني فيه تردّدٌ معه.
+      expect(r.mistakes).toHaveLength(1);
+    });
+  });
+
+  it("**أسئلة النهائي من الخطة كاملة** ولو بلغ أقل منها، والتجريبي ممّا بلغه (adr/0083)", async () => {
+    await scenario(async () => {
+      await db.query(`update public.zz_progress set units = 4`);
+      const oral = (
+        await one(
+          `insert into public.exams (program_id, name, exam_type, stage, pass_percentage, question_count, judge_count, award_percentage,
+                                     entry_percentage)
+           values ($1, 'النهائي', 'oral', 'final', 80, 3, 2, 90, 80) returning id`,
+          [programId],
+        )
+      ).id;
+      await db.query(
+        `insert into public.exam_eligibility (exam_id, participant_id, percent, units, prerequisite_passed, eligible, computed_at, track_id)
+         values ($1, $2, 33.3, 4, true, true, now(), $3)`,
+        [oral, participantId, trackId],
+      );
+      const unitsIn = async (exam: string) =>
+        (
+          await db.query(
+            `select max(u.sequence) top, count(*)::int n from public.fn_exam_pool($1, $2, '{}') x
+             join public.questions q on q.id = x join public.content_units u on u.id = q.content_unit_id`,
+            [exam, participantId],
+          )
+        ).rows[0] as { top: number; n: number };
+      expect(await unitsIn(oral)).toEqual({ top: 12, n: 6 });
+      expect(await unitsIn(examId)).toEqual({ top: 4, n: 2 });
+    });
+  });
+
   it("**المعايير قبل البدء** لمن يحق له الاختبار وحده، بلا قيمها (adr/0076)", async () => {
     await scenario(async () => {
       const mine = await as<{ label: string }>(PLAYER, `select * from public.fn_exam_criteria($1)`, [examId]);

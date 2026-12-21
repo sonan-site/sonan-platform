@@ -78,7 +78,7 @@ export default async function ExamsPage({
       .order("created_at"),
     db
       .from("deduction_criteria")
-      .select("id, label, deduction_value, description")
+      .select("id, label, deduction_value, description, zeroes_question")
       .eq("program_id", id)
       .is("question_id", null)
       .is("deleted_at", null)
@@ -169,6 +169,7 @@ export default async function ExamsPage({
     label: c.label,
     value: Number(c.deduction_value),
     description: c.description,
+    zeroes: c.zeroes_question,
   }));
 
   // عدد أسئلة كل نمط، ونصّ أصل كل تابعٍ في الصفحة، وعدد توابع كل سؤالٍ فيها.

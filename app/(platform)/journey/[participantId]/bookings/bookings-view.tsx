@@ -6,9 +6,11 @@ import { useState, useTransition } from "react";
 import { reportAction } from "@/components/shared/action-notice";
 import { Button, Field, FormActions, Select } from "@/components/shared/form";
 import { Modal } from "@/components/shared/modal";
+import { ScopeNote } from "@/components/shared/scope-note";
 import { Card, Cards, Chip, Chips, Messages, Muted, TabHead } from "@/components/shared/steps";
 import { rangeUnits } from "@/lib/bookings/range";
 import { counted, HOURS, slotWhen } from "@/lib/bookings/words";
+import { FINAL_SCOPE_NOTE } from "@/lib/exams/scope-note";
 import { countPhrase, type Material } from "@/lib/programs/material";
 import { formatDateBoth, formatDateTime, formatNumber } from "@/lib/format";
 import type { TrackShare } from "@/lib/plans/engine";
@@ -37,6 +39,8 @@ export type BookableType = {
   cutoffHours: number;
   rangeEnabled: boolean;
   rangeMax: number | null;
+  /** مربوطٌ باختبار (adr/0079): يُنبَّه أن أسئلته من الخطة كاملة (adr/0083). */
+  forExam: boolean;
   slots: BookableSlot[];
 };
 
@@ -255,6 +259,7 @@ export function MyBookingsView({
           <section key={t.id} style={SECTION} aria-label={t.name}>
             <h2>{t.name}</h2>
             {t.description ? <p style={SUB}>{t.description}</p> : null}
+            {t.forExam ? <ScopeNote text={FINAL_SCOPE_NOTE} /> : null}
             <Chips>
               <Chip>{MODE_LABEL[t.mode]}</Chip>
               <Chip>
@@ -296,6 +301,7 @@ export function MyBookingsView({
               {dialog.type.name}: {slotWhen(dialog.slot.startsAt, dialog.slot.duration)} ·{" "}
               <PlaceText place={dialog.slot.place} />
             </p>
+            {dialog.type.forExam ? <ScopeNote text={FINAL_SCOPE_NOTE} /> : null}
             {dialog.type.rangeEnabled ? (
               <RangePicker
                 units={units}

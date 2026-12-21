@@ -1,0 +1,10 @@
+/* تنبيه نطاق الأسئلة (س-٢٧): سطرٌ بارزٌ بخلفية التحذير، لا نصٌّ خافت يُتجاوز. */
+.note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 4px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-surface);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}

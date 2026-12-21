@@ -99,6 +99,7 @@ export default async function MyBookings({ params }: { params: Promise<{ partici
         cutoffHours: r.cutoff_hours,
         rangeEnabled: r.range_enabled,
         rangeMax: r.range_max_units,
+        forExam: r.for_exam,
         slots: [],
       } satisfies BookableType);
     type.slots.push({
