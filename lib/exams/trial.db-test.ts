@@ -434,8 +434,33 @@ describe("المحاولة", () => {
         await expect(db.query(sql, [q1])).rejects.toThrow(/أرشفه وأضف بديله/);
         await db.query(`rollback to savepoint heads`);
       };
-      await refused(`update public.questions set text = text || '.' where id = $1`);
-      await refused(`update public.questions set opening_words = 'آخر', text = text || '.' where id = $1`);
+      // النقطة ترقيمٌ يُجاز منذ adr/0084، فالرفض هنا بحرف.
+      await refused(`update public.questions set text = text || 'ب' where id = $1`);
+      await refused(`update public.questions set opening_words = 'آخر', text = text || 'ب' where id = $1`);
+    });
+  });
+
+  it("**تصحيح الضبط والترقيم يُجاز في السؤال المستعمَل**، ولا حرف ولا عمود معه (adr/0084)", async () => {
+    await scenario(async () => {
+      const a = (await start()).rows[0]!.id;
+      const [q1] = (await stateOf(a)).rows[0]!.s.questions!.map((q) => q.id);
+      const before = await one(`select text, correct_answer_text from public.questions where id = $1`, [q1]);
+      await db.query(
+        `update public.questions set text = text || 'ِ:', correct_answer_text = correct_answer_text || 'َ،' where id = $1`,
+        [q1],
+      );
+      expect(await one(`select text, correct_answer_text from public.questions where id = $1`, [q1])).toEqual({
+        text: `${before.text}ِ:`,
+        correct_answer_text: `${before.correct_answer_text}َ،`,
+      });
+      const refused = async (sql: string) => {
+        await db.query(`savepoint marks`);
+        await expect(db.query(sql, [q1])).rejects.toThrow(/أرشفه وأضف بديله/);
+        await db.query(`rollback to savepoint marks`);
+      };
+      await refused(`update public.questions set correct_answer_text = correct_answer_text || 'ب' where id = $1`);
+      await refused(`update public.questions set text = text || ' ' where id = $1`);
+      await refused(`update public.questions set text = text || 'َ', score = score + 1 where id = $1`);
     });
   });
 
