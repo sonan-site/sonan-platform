@@ -439,6 +439,38 @@ describe("المحاولة", () => {
     });
   });
 
+  it("**ضبط السؤال الشفهي المستعمَل يُصحَّح**: حركاتٌ وعلامات وقف لا حروف (adr/0084)", async () => {
+    await scenario(async () => {
+      const a = (await start()).rows[0]!.id;
+      const [q1] = (await stateOf(a)).rows[0]!.s.questions!.map((q) => q.id);
+      const before = "عَنْ عُمَرَ بْنَ الْخَطَّابِ قَالَ: قَالَ: رَسُولُ اللَّهِ";
+      const after = "عَنْ عُمَرَ بْنِ الْخَطَّابِ قَالَ: قَالَ رَسُولُ اللَّهِ";
+      // السؤال المستعمَل نصّه آخر، فيُحقن النص المضبوط خطأً والمشغّلُ معطَّل (والمشهد كله يُتراجع).
+      await db.query(`alter table public.questions disable trigger user`);
+      await db.query(`update public.questions set text = $2, correct_answer_text = $2 where id = $1`, [q1, before]);
+      await db.query(`alter table public.questions enable trigger user`);
+
+      await db.query(`update public.questions set text = $2, correct_answer_text = $2 where id = $1`, [q1, after]);
+      expect(await one(`select text, correct_answer_text from public.questions where id = $1`, [q1])).toEqual({
+        text: after,
+        correct_answer_text: after,
+      });
+      // ومعها كلمات الفتح كما في adr/0077.
+      await db.query(`update public.questions set text = $2, opening_words = 'رأس' where id = $1`, [q1, before]);
+
+      const refused = async (sql: string, params: unknown[]) => {
+        await db.query(`savepoint marks`);
+        await expect(db.query(sql, params)).rejects.toThrow(/أرشفه وأضف بديله/);
+        await db.query(`rollback to savepoint marks`);
+      };
+      // حرفٌ واحد يتغيّر: يُمنع.
+      await refused(`update public.questions set text = $2 where id = $1`, [q1, before.replace("عُمَرَ", "عُمَيْرَ")]);
+      await refused(`update public.questions set correct_answer_text = $2 where id = $1`, [q1, `${after} زيادة`]);
+      // الضبط مع عمودٍ آخر: يُمنع.
+      await refused(`update public.questions set text = $2, score = score + 1 where id = $1`, [q1, after]);
+    });
+  });
+
   it("**ثلاث محاولات تُحسب عند البدء**، ولا «اجتزت»", async () => {
     await scenario(async () => {
       for (let i = 0; i < 3; i++) {
