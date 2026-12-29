@@ -5479,6 +5479,25 @@ export type Database = {
         Args: { p_keep_endpoint?: string }
         Returns: undefined
       }
+      fn_question_hadiths: {
+        Args: {
+          p_opening_deduction: number
+          p_opening_words: string
+          p_text: string
+        }
+        Returns: number
+      }
+      fn_question_points: {
+        Args: {
+          p_deductions: number
+          p_forgotten: number
+          p_hadiths: number
+          p_opened: number
+          p_opening_deduction: number
+          p_score: number
+        }
+        Returns: number
+      }
       fn_question_text: {
         Args: { p_attempt_id: string; p_question_id: string }
         Returns: string

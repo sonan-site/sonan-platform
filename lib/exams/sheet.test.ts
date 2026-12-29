@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSheet, questionScore } from "./sheet";
+import { forgottenHint, parseSheet, questionScore, roundPoints } from "./sheet";
 
 const raw = {
   participant: { name: "محمد", registration_no: 7 },
@@ -61,6 +61,31 @@ describe("ورقة المحكّم", () => {
     expect(q.criteria.map((c) => c.zeroes)).toEqual([false, false, true]);
     expect(questionScore(q)).toBe(0);
     expect(questionScore({ ...q, marked: ["c1"] })).toBe(9.5);
+  });
+
+  it("**«لم يحفظ» يخصم نصيب الحديث المنسي** في السؤال متعدد الأحاديث، ومفتاحه لا يُخصم معه (adr/0085)", () => {
+    const q = parseSheet({
+      ...raw,
+      questions: [
+        {
+          ...raw.questions[0],
+          score: "10",
+          hadiths: 4,
+          opening_deduction: "1",
+          marked: ["c3"],
+          criteria: [...raw.questions[0]!.criteria, { id: "c3", label: "لم يحفظ", value: "10", zeroes: true }],
+        },
+      ],
+    }).questions[0]!;
+    expect(questionScore(q)).toBe(7.5);
+    expect(questionScore({ ...q, marked: ["c1", "c3", "c3"] })).toBe(4.5);
+    expect(questionScore({ ...q, opened: [1] })).toBe(7.5);
+    expect(questionScore({ ...q, opened: [1, 2] })).toBe(6.5);
+    expect(questionScore({ ...q, marked: ["c3", "c3", "c3", "c3"] })).toBe(0);
+    expect(roundPoints(questionScore({ ...q, hadiths: 3 }))).toBe(6.67);
+    expect(forgottenHint(q)).toBe("−2.5 لكل حديث");
+    expect(forgottenHint({ ...q, hadiths: 3 })).toBe("−3.33 لكل حديث");
+    expect(forgottenHint({ ...q, hadiths: 1 })).toBe("السؤال صفر");
   });
 
   it("وغير المتوقَّع يُرفض", () => {

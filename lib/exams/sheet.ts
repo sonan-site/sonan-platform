@@ -1,3 +1,5 @@
+import { formatNumber } from "@/lib/format";
+
 /**
  * ورقة تقييم المحكّم كما يُرسلها `fn_judge_sheet` (`adr/0048`).
  * الأسئلة بجوابها للمحكّم، ومعايير الخصم لكل سؤال، وما علّمه هو.
@@ -10,7 +12,7 @@ export type SheetCriterion = {
   value: number;
   archived: boolean;
   description: string | null;
-  /** «لم يحفظ» (adr/0083): يصفّر درجة السؤال مهما كان معه. */
+  /** «لم يحفظ» (adr/0085): كل مرةٍ منه تخصم نصيب حديثٍ من درجة السؤال، والسؤال كله إن كان حديثاً واحداً. */
   zeroes: boolean;
 };
 
@@ -30,6 +32,8 @@ export type SheetQuestion = {
   openingDeduction: number | null;
   /** رتب الأحاديث المفتوحة (من ١). */
   opened: number[];
+  /** كم حديثاً يُطلب في السؤال (adr/0085) — تُقسم عليه درجته حين يُنسى بعضها. */
+  hadiths: number;
   criteria: SheetCriterion[];
 };
 
@@ -67,6 +71,7 @@ export function parseSheet(raw: unknown): JudgeSheet {
       openingWords: typeof q.opening_words === "string" && q.opening_words !== "" ? q.opening_words : null,
       openingDeduction: q.opening_deduction === null || q.opening_deduction === undefined ? null : num(q.opening_deduction),
       opened: Array.isArray(q.opened) ? (q.opened as unknown[]).map(num) : [],
+      hadiths: Math.max(1, num(q.hadiths)),
       criteria: Array.isArray(q.criteria)
         ? (q.criteria as Record<string, unknown>[]).map((c) => ({
             id: String(c.id),
@@ -82,13 +87,24 @@ export function parseSheet(raw: unknown): JudgeSheet {
 }
 
 /**
- * درجة سؤالٍ عند المحكّم: درجته ناقصاً قيمة كل معيارٍ بعدد مراته وخصم كل حديثٍ مفتوح، لا تنزل عن صفر،
- * وصفرٌ إن عُلِّم بمعيارٍ مصفِّر — كالقاعدة (`fn_evaluation_total`).
+ * درجة سؤالٍ عند المحكّم: نصيب ما حُفظ من أحاديثه، ناقصاً قيمة كل معيارٍ بعدد مراته وخصم كل حديثٍ مفتوح،
+ * لا تنزل عن صفر. ومفتاح الحديث المنسي لا يُخصم معه — كالقاعدة (`fn_question_points`، adr/0085).
  */
 export function questionScore(q: SheetQuestion): number {
   const zeroes = new Set(q.criteria.filter((c) => c.zeroes).map((c) => c.id));
-  if (q.marked.some((id) => zeroes.has(id))) return 0;
+  const forgotten = q.marked.filter((id) => zeroes.has(id)).length;
+  if (forgotten >= q.hadiths) return 0;
   const value = new Map(q.criteria.map((c) => [c.id, c.value]));
-  const off = q.marked.reduce((s, id) => s + (value.get(id) ?? 0), 0) + (q.openingDeduction ?? 0) * q.opened.length;
-  return Math.max(0, q.score - off);
+  const off =
+    q.marked.reduce((s, id) => s + (zeroes.has(id) ? 0 : (value.get(id) ?? 0)), 0) +
+    (q.openingDeduction ?? 0) * Math.max(0, q.opened.length - forgotten);
+  return Math.max(0, (q.score * (q.hadiths - forgotten)) / q.hadiths - off);
 }
+
+/** ما يُكتب على زر «لم يحفظ»: السؤال كله لحديثٍ واحد، ونصيب الحديث لما فوقه. */
+export function forgottenHint(q: Pick<SheetQuestion, "score" | "hadiths">): string {
+  return q.hadiths > 1 ? `−${formatNumber(roundPoints(q.score / q.hadiths))} لكل حديث` : "السؤال صفر";
+}
+
+/** الدرجة للعرض بمنزلتين: الأنصبة كسورٌ (10 ÷ 3)، والحساب يبقى بلا تقريب. */
+export const roundPoints = (n: number): number => Math.round(n * 100) / 100;

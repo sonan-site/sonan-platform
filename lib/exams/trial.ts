@@ -4,7 +4,13 @@
  * المختبِر يعلّم بأسماء معايير الخصم بلا قيمها، والنتيجة درجةٌ ونسبة بحساب النهائي، والسليم، والأخطاء بأنواعها (`adr/0076`).
  */
 
-export type TrialCriterion = { id: string; label: string; description: string | null };
+export type TrialCriterion = {
+  id: string;
+  label: string;
+  description: string | null;
+  /** «لم يحفظ»: يُضغط مرةً عن كل حديثٍ منسي (adr/0085). */
+  zeroes?: boolean;
+};
 
 export type TrialQuestion = {
   id: string;
@@ -15,6 +21,8 @@ export type TrialQuestion = {
   openingWords: string | null;
   /** الفتح يُعدّ خطأً في هذا السؤال (التسميع) — بلا قيمة الخصم. */
   openingIsError: boolean;
+  /** كم حديثاً يُطلب في السؤال (adr/0085). */
+  hadiths: number;
   marked: boolean;
   /** المعلَّم بتكراره: المعيار المكرّر يتكرّر بعدد مراته. */
   marks: string[];
@@ -36,7 +44,7 @@ export type TrialResult = {
   errors: { label: string; count: number }[];
   /** الأسئلة التي فيها خطأ، بنص حديثها وأخطائها. */
   mistakes: { text: string; pattern: string | null; answer: string; opened: number; errors: { label: string; count: number }[] }[];
-  /** «أحاديث تحتاج مراجعة» (adr/0083): ما عُلِّم «لم يحفظ»، بنصّه الصحيح، ودرجة سؤاله صفر كالنهائي. */
+  /** «أحاديث تحتاج مراجعة» (adr/0083): ما عُلِّم «لم يحفظ»، بنصّه الصحيح، وحسابه كالنهائي (adr/0085). */
   review: { text: string; answer: string }[];
 };
 
@@ -77,7 +85,7 @@ function criteria(v: unknown): TrialCriterion[] {
   return Array.isArray(v)
     ? v.map((c) => {
         const r = rec(c);
-        return { id: str(r.id), label: str(r.label), description: opt(r.description) };
+        return { id: str(r.id), label: str(r.label), description: opt(r.description), zeroes: r.zeroes === true };
       })
     : [];
 }
@@ -138,6 +146,7 @@ export function parseTrialState(raw: unknown): TrialState {
         answer: str(x.answer),
         openingWords: opt(x.opening_words),
         openingIsError: x.opening_is_error === true,
+        hadiths: Math.max(1, num(x.hadiths)),
         marked: x.marked === true,
         marks: marksList(x.marks),
         opened: Array.isArray(x.opened) ? x.opened.map(num) : [],

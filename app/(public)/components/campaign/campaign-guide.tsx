@@ -312,7 +312,7 @@ export function CampaignGuide({
                     </li>
                     <li>
                       <b>{NOT_MEMORIZED.name}</b>
-                      <span>السؤال صفر</span>
+                      <span>نصيب الحديث</span>
                       <p>{NOT_MEMORIZED.description}</p>
                     </li>
                   </ul>
