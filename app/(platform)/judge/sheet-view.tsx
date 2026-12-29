@@ -6,7 +6,7 @@ import { HadithAnswer, keyedCount } from "@/components/shared/hadith-answer";
 import { CountButton, CriteriaGuide } from "@/components/shared/marking";
 import { Modal } from "@/components/shared/modal";
 import { bumpMark, countMarks, openedFromCount } from "@/lib/exams/opening";
-import { questionScore, type JudgeSheet } from "@/lib/exams/sheet";
+import { type JudgeSheet, forgottenHint, questionScore, roundPoints } from "@/lib/exams/sheet";
 import { formatNumber } from "@/lib/format";
 import { approveSheet, markQuestion } from "./actions";
 import styles from "./judge.module.css";
@@ -106,7 +106,7 @@ export function SheetView({
                 {q.pattern ? ` · ${q.pattern}` : ""}
               </span>
               <span className={styles.qScore}>
-                {q.evaluated ? `${formatNumber(questionScore(q))} / ` : ""}
+                {q.evaluated ? `${formatNumber(roundPoints(questionScore(q)))} / ` : ""}
                 {formatNumber(q.score)}
               </span>
             </p>
@@ -121,9 +121,9 @@ export function SheetView({
                 <CountButton
                   key={c.id}
                   label={c.archived ? `${c.label} (مؤرشف)` : c.label}
-                  hint={c.zeroes ? "السؤال صفر" : `−${formatNumber(c.value)}`}
+                  hint={c.zeroes ? forgottenHint(q) : `−${formatNumber(c.value)}`}
                   count={countMarks(q.marked).get(c.id) ?? 0}
-                  max={20}
+                  max={c.zeroes ? q.hadiths : 20}
                   disabled={pending || sheet.approved}
                   onAdd={() => save(q.id, bumpMark(q.marked, c.id, 1))}
                   onLess={() => save(q.id, bumpMark(q.marked, c.id, -1))}

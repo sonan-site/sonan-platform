@@ -70,7 +70,7 @@ export type CriterionRow = {
   label: string;
   value: number;
   description: string | null;
-  /** «لم يحفظ» (adr/0083): يصفّر السؤال في النهائي والتجريبي. */
+  /** «لم يحفظ» (adr/0085): يخصم نصيب الحديث المنسي في النهائي والتجريبي. */
   zeroes: boolean;
 };
 
@@ -630,7 +630,7 @@ function CriteriaStep({ programId, criteria }: { programId: string; criteria: Cr
 
   const columns: Column<CriterionRow>[] = [
     { key: "label", header: "المعيار", primary: true, render: (c) => c.label },
-    { key: "value", header: "الخصم", align: "end", render: (c) => (c.zeroes ? "السؤال صفر" : `−${formatNumber(c.value)}`) },
+    { key: "value", header: "الخصم", align: "end", render: (c) => (c.zeroes ? "نصيب الحديث" : `−${formatNumber(c.value)}`) },
     { key: "description", header: "الوصف للمحكّم", render: (c) => c.description ?? "—" },
     {
       key: "actions",
@@ -742,8 +742,8 @@ function CriterionFields({
       </Field>
       <Field
         id={`${prefix}Zeroes`}
-        label="يصفّر السؤال"
-        hint="مثل «لم يحفظ»: درجة السؤال صفرٌ مهما كانت القيمة، في النهائي والتجريبي. وفي التجريبي يُعرض للمراجعة أيضاً."
+        label="يخصم الحديث المنسي كله"
+        hint="مثل «لم يحفظ»: يُخصم نصيب الحديث من درجة السؤال مهما كانت القيمة، والسؤال كله إن كان حديثاً واحداً. وفي التجريبي يُعرض للمراجعة أيضاً."
       >
         <input id={`${prefix}Zeroes`} name="zeroes" type="checkbox" defaultChecked={criterion?.zeroes ?? false} />
       </Field>

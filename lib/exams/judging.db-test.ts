@@ -338,7 +338,7 @@ describe("التحكيم", () => {
     }
   });
 
-  it("**«لم يحفظ» يصفّر السؤال** مهما كان معه، والورقة تعرفه، وتصفيره لا يتغيّر بعد استعماله (adr/0083)", async () => {
+  it("**«لم يحفظ» يصفّر السؤال ذا الحديث الواحد** مهما كان معه، والورقة تعرفه، وتصفيره لا يتغيّر بعد استعماله (adr/0083)", async () => {
     await db.query("savepoint zeroes");
     try {
       const notMem = (
@@ -365,6 +365,67 @@ describe("التحكيم", () => {
       ).toMatch(/خُصم بهذا المعيار/);
     } finally {
       await db.query("rollback to savepoint zeroes");
+    }
+  });
+
+  it("**«لم يحفظ» يخصم نصيب الحديث المنسي** من السؤال متعدد الأحاديث، ومفتاحه لا يُخصم معه (adr/0085)", async () => {
+    await db.query("savepoint share");
+    try {
+      const notMem = (
+        await one(
+          `insert into public.deduction_criteria (program_id, label, deduction_value, zeroes_question, sort_order)
+           values ($1, 'لم يحفظ', 10, true, 99) returning id`,
+          [programId],
+        )
+      ).id;
+      const pattern = async (name: string, deduction: number | null) =>
+        (
+          await one(
+            `insert into public.question_patterns (program_id, name, difficulty, opening_deduction) values ($1, $2, 'hard', $3) returning id`,
+            [programId, name, deduction],
+          )
+        ).id;
+      const after = await pattern("ما بعده — ثلاثة أحاديث", null);
+      const narrator = await pattern("التسميع بمفتاح الراوي — حديثان أو ثلاثة", 1);
+      const s = (await sheet(J2, "A"))!;
+      const [q0, q1, q2] = s.questions.map((q) => q.id);
+      // حارس السؤال المستعمَل يُتجاوز داخل النقطة المتراجَع عنها.
+      await db.query(`set local session_replication_role = replica`);
+      await db.query(
+        `update public.questions set pattern_id = $2, score = 10, text = 'اقرأ ثم أكمل الأحاديث الثلاثة التالية',
+           opening_words = E'أ\nب\nج\nد', correct_answer_text = E'أ\n\nب\n\nج\n\nد' where id = $1`,
+        [q0, after],
+      );
+      // التسميع: أربعة أحاديث مقبولة، والمطلوب اثنان — فالنصيب نصف السؤال لا ربعه.
+      await db.query(
+        `update public.questions set pattern_id = $2, score = 10, text = 'سمّع حديثين رواهما أبو هريرة',
+           opening_words = E'أ\nب\nج\nد', correct_answer_text = E'أ\n\nب\n\nج\n\nد' where id = $1`,
+        [q1, narrator],
+      );
+      await db.query(`set local session_replication_role = origin`);
+      const save = async (q: string, criteria: string[], opened: number[]) =>
+        (
+          await as<{ s: { total: string; questions: { id: string; hadiths: number }[] } }>(
+            J2,
+            `select public.fn_judge_mark($1, $2, $3, $4::uuid[], null, null, $5::int[]) s`,
+            [sessionId, part.A, q, criteria, opened],
+          )
+        ).rows[0]!.s;
+      await save(q1!, [], []);
+      await save(q2!, [notMem], []); // حديثٌ واحد ← صفر
+      let r = await save(q0!, [notMem], [1]);
+      expect(r.questions.map((q) => q.hadiths)).toEqual([4, 2, 1]);
+      expect(Number(r.total)).toBe(7.5 + 10);
+      r = await save(q0!, [notMem, notMem, hesitate], []);
+      expect(Number(r.total)).toBe(4.5 + 10);
+      r = await save(q1!, [notMem], [1]);
+      expect(Number(r.total)).toBe(4.5 + 5);
+      r = await save(q1!, [notMem], [1, 2]);
+      expect(Number(r.total)).toBe(4.5 + 4);
+      r = await save(q1!, [notMem, notMem, notMem], []);
+      expect(Number(r.total)).toBe(4.5);
+    } finally {
+      await db.query("rollback to savepoint share");
     }
   });
 

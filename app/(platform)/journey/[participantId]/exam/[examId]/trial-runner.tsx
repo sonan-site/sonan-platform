@@ -283,7 +283,7 @@ function TesterSheet({ attemptId, initial, onDone }: { attemptId: string; initia
                 key={c.id}
                 label={c.label}
                 count={n}
-                max={20}
+                max={c.zeroes ? q.hadiths : 20}
                 disabled={pending}
                 onAdd={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, 1) })}
                 onLess={() => save({ ...q, marked: true, marks: bumpMark(q.marks, c.id, -1) })}
@@ -404,7 +404,7 @@ function TrialResultView({ name, result, left, onBack }: { name: string; result:
         <>
           <h2 className={styles.sub}>أحاديث تحتاج مراجعة</h2>
           <p className={styles.muted}>
-            قال مختبِرك إنك لم تحفظها، فحُسبت درجة سؤالها صفراً، كما تُحسب في النهائي. راجعها قبل موعده.
+            قال مختبِرك إن فيها ما لم تحفظه، فخُصم نصيبه من درجة السؤال، كما يُخصم في النهائي. راجعها قبل موعده.
           </p>
           <ol className={styles.mistakes}>
             {result.review.map((m, i) => (

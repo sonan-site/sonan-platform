@@ -351,7 +351,7 @@ describe("المحاولة", () => {
     });
   });
 
-  it("**«لم يحفظ» يصفّر السؤال في التجريبي**، وسؤاله في «أحاديث تحتاج مراجعة» لا في الأخطاء (adr/0083)", async () => {
+  it("**«لم يحفظ» يخصم نصيب الحديث في التجريبي كالنهائي**، وسؤاله في «أحاديث تحتاج مراجعة» لا في الأخطاء (adr/0083 · adr/0085)", async () => {
     await scenario(async () => {
       const notMem = (
         await one(
@@ -363,7 +363,9 @@ describe("المحاولة", () => {
       const a = (await start()).rows[0]!.id;
       const qs = (await stateOf(a)).rows[0]!.s.questions!;
       const [q1, q2, q3] = qs.map((q) => q.id);
-      await mark(a, q1!, [notMem]);
+      // كل سؤالٍ «ما بعده» بحديثين.
+      expect(qs[0]).toMatchObject({ hadiths: 2 });
+      await mark(a, q1!, [notMem, notMem]);
       await mark(a, q2!, [notMem, hesitate]);
       await mark(a, q3!, []);
       const r = (await finish(a)).rows[0]!.s.result as unknown as {
@@ -374,8 +376,8 @@ describe("المحاولة", () => {
         mistakes: { text: string }[];
         review: { text: string; answer: string }[];
       };
-      // الأول صفر، والثاني صفر ولو كان معه تردّد، والثالث سليم ١٠.
-      expect(r).toMatchObject({ clean: 1, score: 10, max_score: 30, errors: [{ label: "التردد", count: 1 }] });
+      // الأول نُسي حديثاه فصفر، والثاني نُسي نصفه مع تردّد: ٥ − ½، والثالث سليم ١٠.
+      expect(r).toMatchObject({ clean: 1, score: 14.5, max_score: 30, errors: [{ label: "التردد", count: 1 }] });
       expect(r.review).toHaveLength(2);
       expect(r.review[0]!.answer).toMatch(/نص الحديث/);
       // الأول «لم يحفظ» وحده فلا يُكرَّر في الأخطاء، والثاني فيه تردّدٌ معه.
